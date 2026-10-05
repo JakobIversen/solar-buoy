@@ -22,6 +22,7 @@ WINDOW_MINUTES = 20   # how far back to look, within today's session
 HORIZON_MINUTES = 10  # how far ahead to predict
 SESSION_GAP_MINUTES = 5  # a gap bigger than this means "a previous day", not "this session"
 
+# JAKOB UPDATE
 
 def load_data(data_file=DATA_FILE):
     df = pd.read_csv(data_file, header=None,
