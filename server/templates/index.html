@@ -1,1 +1,102 @@
-# SONIA ADDs HTML HERE
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>NEMO &amp; DORI — Marine Monitoring</title>
+</head>
+<body style="text-align: center;">
+  <div style="display: inline-block; text-align: left;">
+
+  <div style="text-align: center;">
+    <h1>NEMO &amp; DORI — Marine Monitoring</h1>
+
+    <form method="get" action="/">
+      <button type="submit">Refresh</button>
+    </form>
+  </div>
+
+  <div style="display: flex; gap: 40px; width: 100%; justify-content: center;">
+
+    <div>
+      <h2>Raw Data — 2 meters</h2>
+      <table border="1">
+        <tr>
+          <th>When</th>
+          <th>Time</th>
+          <th>Temperature (°C)</th>
+          <th>Light (lux)</th>
+        </tr>
+        <tr>
+          <td>Current</td>
+          <td>{{ table_2m.current.created_at }}</td>
+          <td>{{ table_2m.current.temperature }}</td>
+          <td>{{ table_2m.current.light }}</td>
+        </tr>
+        <tr>
+          <td>24h ago</td>
+          <td>{{ table_2m["24h_ago"].created_at }}</td>
+          <td>{{ table_2m["24h_ago"].temperature }}</td>
+          <td>{{ table_2m["24h_ago"].light }}</td>
+        </tr>
+        <tr>
+          <td>48h ago</td>
+          <td>{{ table_2m["48h_ago"].created_at }}</td>
+          <td>{{ table_2m["48h_ago"].temperature }}</td>
+          <td>{{ table_2m["48h_ago"].light }}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div>
+      <h2>Raw Data — 4 meters</h2>
+      <table border="1">
+        <tr>
+          <th>When</th>
+          <th>Time</th>
+          <th>Temperature (°C)</th>
+          <th>Light (lux)</th>
+        </tr>
+        <tr>
+          <td>Current</td>
+          <td>{{ table_4m.current.created_at }}</td>
+          <td>{{ table_4m.current.temperature }}</td>
+          <td>{{ table_4m.current.light }}</td>
+        </tr>
+        <tr>
+          <td>24h ago</td>
+          <td>{{ table_4m["24h_ago"].created_at }}</td>
+          <td>{{ table_4m["24h_ago"].temperature }}</td>
+          <td>{{ table_4m["24h_ago"].light }}</td>
+        </tr>
+        <tr>
+          <td>48h ago</td>
+          <td>{{ table_4m["48h_ago"].created_at }}</td>
+          <td>{{ table_4m["48h_ago"].temperature }}</td>
+          <td>{{ table_4m["48h_ago"].light }}</td>
+        </tr>
+      </table>
+    </div>
+
+  </div>
+
+  <h2 style="text-align: center;">Analytics — Last 20 Minutes</h2>
+
+  <div style="display: flex; gap: 40px; width: 100%; justify-content: center;">
+
+    <div>
+      <img src="{{ url_for('static', filename='temp_graph.png') }}" alt="Temperature graph">
+      <p>Temperature at 2m changed {{ changes.temp_2m }}°C in the last 20 minutes.</p>
+      <p>Temperature at 4m changed {{ changes.temp_4m }}°C in the last 20 minutes.</p>
+    </div>
+
+    <div>
+      <img src="{{ url_for('static', filename='light_graph.png') }}" alt="Light graph">
+      <p>Light at 2m changed {{ changes.light_2m }} lux in the last 20 minutes.</p>
+      <p>Light at 4m changed {{ changes.light_4m }} lux in the last 20 minutes.</p>
+    </div>
+
+  </div>
+
+  </div>
+</body>
+</html>
