@@ -4,6 +4,12 @@ from datetime import timedelta
 from flask import Flask, render_template
 
 app = Flask(__name__)
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent        # carpeta server/
+DATA_FILE = BASE_DIR.parent / "data" / "nemo_data.csv"
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(exist_ok=True)
 
 
 def load_readings():
@@ -11,7 +17,7 @@ def load_readings():
     Reads the data file and returns it as a clean DataFrame,
     ready to be used by the table and the graphs.
     """
-    df = pd.read_csv("fake_data.csv")
+    df = pd.read_csv(DATA_FILE)
 
     # Combine "date" and "time" into a single real datetime column
     df["created_at"] = pd.to_datetime(df["date"] + " " + df["time"])
@@ -151,3 +157,4 @@ def dashboard():
 
 if __name__ == "__main__":
     app.run(debug=True)
+
