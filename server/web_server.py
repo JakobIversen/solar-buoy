@@ -7,7 +7,7 @@ app = Flask(__name__)
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent        # carpeta server/
-DATA_FILE = BASE_DIR.parent / "data" / "nemo_data.csv"
+DATA_FILE = BASE_DIR.parent / "data" / "test_data.csv"
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
@@ -17,7 +17,8 @@ def load_readings():
     Reads the data file and returns it as a clean DataFrame,
     ready to be used by the table and the graphs.
     """
-    df = pd.read_csv(DATA_FILE)
+    df = pd.read_csv(DATA_FILE, header=None,
+                 names=["date", "time", "hub", "temp", "light", "gps_long", "gps_alt"])
 
     # Combine "date" and "time" into a single real datetime column
     df["created_at"] = pd.to_datetime(df["date"] + " " + df["time"])
@@ -122,7 +123,7 @@ def generate_graph(df, column, filename, y_label):
     plt.xticks(rotation=45)
     plt.tight_layout()
 
-    plt.savefig(f"static/{filename}")
+    plt.savefig(STATIC_DIR / filename)
     plt.close()
 
 
@@ -148,7 +149,7 @@ def dashboard():
     }
 
     return render_template(
-        "dashboard.html",
+        "index.html",
         table_2m=table_2m,
         table_4m=table_4m,
         changes=changes,
