@@ -1,10 +1,31 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <title>NEMO &amp; DORI — Marine Monitoring</title>
 </head>
 <body style="text-align: center;">
+
+{% macro row(label, r) %}
+  <tr>
+    <td>{{ label }}</td>
+    {% if r is not none %}
+      <td>{{ r.created_at }}</td>
+      <td>{{ r.temperature }}</td>
+      <td>{{ r.light }}</td>
+      <td>{{ r.turbidity }}</td>
+    {% else %}
+      <td colspan="4">Not available yet</td>
+    {% endif %}
+  </tr>
+{% endmacro %}
+
+{% macro change_sentence(name, depth, value, unit) %}
+  <p>{{ name }} at {{ depth }}m
+  {% if value is not none %}changed {{ value }}{{ unit }} in the last 20 minutes.
+  {% else %}— not enough readings yet.{% endif %}</p>
+{% endmacro %}
+
   <div style="display: inline-block; text-align: left;">
 
   <div style="text-align: center;">
@@ -25,25 +46,11 @@
           <th>Time</th>
           <th>Temperature (°C)</th>
           <th>Light (lux)</th>
+          <th>Turbidity (NTU)</th>
         </tr>
-        <tr>
-          <td>Current</td>
-          <td>{{ table_2m.current.created_at }}</td>
-          <td>{{ table_2m.current.temperature }}</td>
-          <td>{{ table_2m.current.light }}</td>
-        </tr>
-        <tr>
-          <td>24h ago</td>
-          <td>{{ table_2m["24h_ago"].created_at }}</td>
-          <td>{{ table_2m["24h_ago"].temperature }}</td>
-          <td>{{ table_2m["24h_ago"].light }}</td>
-        </tr>
-        <tr>
-          <td>48h ago</td>
-          <td>{{ table_2m["48h_ago"].created_at }}</td>
-          <td>{{ table_2m["48h_ago"].temperature }}</td>
-          <td>{{ table_2m["48h_ago"].light }}</td>
-        </tr>
+        {{ row("Current", table_2m.current) }}
+        {{ row("24h ago", table_2m["24h_ago"]) }}
+        {{ row("48h ago", table_2m["48h_ago"]) }}
       </table>
     </div>
 
@@ -55,25 +62,11 @@
           <th>Time</th>
           <th>Temperature (°C)</th>
           <th>Light (lux)</th>
+          <th>Turbidity (NTU)</th>
         </tr>
-        <tr>
-          <td>Current</td>
-          <td>{{ table_4m.current.created_at }}</td>
-          <td>{{ table_4m.current.temperature }}</td>
-          <td>{{ table_4m.current.light }}</td>
-        </tr>
-        <tr>
-          <td>24h ago</td>
-          <td>{{ table_4m["24h_ago"].created_at }}</td>
-          <td>{{ table_4m["24h_ago"].temperature }}</td>
-          <td>{{ table_4m["24h_ago"].light }}</td>
-        </tr>
-        <tr>
-          <td>48h ago</td>
-          <td>{{ table_4m["48h_ago"].created_at }}</td>
-          <td>{{ table_4m["48h_ago"].temperature }}</td>
-          <td>{{ table_4m["48h_ago"].light }}</td>
-        </tr>
+        {{ row("Current", table_4m.current) }}
+        {{ row("24h ago", table_4m["24h_ago"]) }}
+        {{ row("48h ago", table_4m["48h_ago"]) }}
       </table>
     </div>
 
@@ -81,18 +74,24 @@
 
   <h2 style="text-align: center;">Analytics — Last 20 Minutes</h2>
 
-  <div style="display: flex; gap: 40px; width: 100%; justify-content: center;">
+  <div style="display: flex; flex-wrap: wrap; gap: 40px; width: 100%; justify-content: center;">
 
     <div>
       <img src="{{ url_for('static', filename='temp_graph.png') }}" alt="Temperature graph">
-      <p>Temperature at 2m changed {{ changes.temp_2m }}°C in the last 20 minutes.</p>
-      <p>Temperature at 4m changed {{ changes.temp_4m }}°C in the last 20 minutes.</p>
+      {{ change_sentence("Temperature", 2, changes.temp_2m, "°C") }}
+      {{ change_sentence("Temperature", 4, changes.temp_4m, "°C") }}
     </div>
 
     <div>
       <img src="{{ url_for('static', filename='light_graph.png') }}" alt="Light graph">
-      <p>Light at 2m changed {{ changes.light_2m }} lux in the last 20 minutes.</p>
-      <p>Light at 4m changed {{ changes.light_4m }} lux in the last 20 minutes.</p>
+      {{ change_sentence("Light", 2, changes.light_2m, " lux") }}
+      {{ change_sentence("Light", 4, changes.light_4m, " lux") }}
+    </div>
+
+    <div>
+      <img src="{{ url_for('static', filename='turbidity_graph.png') }}" alt="Turbidity graph">
+      {{ change_sentence("Turbidity", 2, changes.turb_2m, " NTU") }}
+      {{ change_sentence("Turbidity", 4, changes.turb_4m, " NTU") }}
     </div>
 
   </div>

@@ -1,161 +1,166 @@
 import pandas as pd
 from datetime import timedelta
-
+ 
 from flask import Flask, render_template
-
+ 
 app = Flask(__name__)
 from pathlib import Path
-
+ 
 BASE_DIR = Path(__file__).resolve().parent        # carpeta server/
 DATA_FILE = BASE_DIR.parent / "data" / "test_data.csv"
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
-
-
+ 
+ 
 def load_readings():
     """
     Reads the data file and returns it as a clean DataFrame,
     ready to be used by the table and the graphs.
     """
     df = pd.read_csv(DATA_FILE, header=None,
-                 names=["date", "time", "hub", "temp", "light", "gps_long", "gps_alt"])
-
+                     names=["date", "time", "hub", "temp", "light", "turbidity", "gps_long", "gps_alt"])
+ 
     # Combine "date" and "time" into a single real datetime column
     df["created_at"] = pd.to_datetime(df["date"] + " " + df["time"])
-
+ 
     # Convert hub number into depth in meters: hub 1 = 2m, hub 2 = 4m
     df["depth_m"] = df["hub"].map({1: 2, 2: 4})
-
+ 
     # Keep only the columns we care about, with their final names
-    df = df[["created_at", "depth_m", "temp", "light"]]
+    df = df[["created_at", "depth_m", "temp", "light", "turbidity"]]
     df = df.rename(columns={"temp": "temperature"})
-
+ 
     # Sort by date, oldest to newest
     df = df.sort_values("created_at").reset_index(drop=True)
-
+ 
     return df
-
-
+ 
+ 
+MAX_GAP = timedelta(hours=2)   # max difference accepted for "24h ago" and "48h ago"
+ 
+ 
 def get_table_readings(df, depth_m):
     """
-    For a given depth, returns 3 readings:
+    For a given depth, returns 3 readings (or None for any that don't exist yet):
     - the most recent one
     - the one closest to 24 hours before it
     - the one closest to 48 hours before it
     """
     depth_df = df[df["depth_m"] == depth_m].sort_values("created_at")
-
+ 
     if depth_df.empty:
-        return None
-
+        return {"current": None, "24h_ago": None, "48h_ago": None}
+ 
     latest = depth_df.iloc[-1]
     latest_time = latest["created_at"]
-
+ 
     def closest_to(target_time):
         time_diffs = (depth_df["created_at"] - target_time).abs()
         closest_index = time_diffs.idxmin()
+        if time_diffs[closest_index] > MAX_GAP:
+            return None
         return depth_df.loc[closest_index]
-
-    reading_24h = closest_to(latest_time - timedelta(hours=24))
-    reading_48h = closest_to(latest_time - timedelta(hours=48))
-
+ 
     return {
         "current": latest,
-        "24h_ago": reading_24h,
-        "48h_ago": reading_48h,
+        "24h_ago": closest_to(latest_time - timedelta(hours=24)),
+        "48h_ago": closest_to(latest_time - timedelta(hours=48)),
     }
-
-
+ 
+ 
 def get_last_20_minutes(df, depth_m):
     """
     Returns only the readings from the last 20 minutes of data,
     for a given depth, based on that depth's most recent reading.
     """
     depth_df = df[df["depth_m"] == depth_m].sort_values("created_at")
-
+ 
     if depth_df.empty:
         return depth_df
-
+ 
     latest_time = depth_df["created_at"].max()
     cutoff_time = latest_time - timedelta(minutes=20)
-
+ 
     return depth_df[depth_df["created_at"] >= cutoff_time]
-
-
+ 
+ 
 def calculate_change(last_20_min_df, column):
     """
-    Returns the change in a column (e.g. "temperature" or "light")
+    Returns the change in a column (e.g. "temperature", "light" or "turbidity")
     between the oldest and the newest reading in the given data.
     """
     if last_20_min_df.empty or len(last_20_min_df) < 2:
         return None
-
+ 
     first_value = last_20_min_df.iloc[0][column]
     last_value = last_20_min_df.iloc[-1][column]
-
+ 
     return round(last_value - first_value, 2)
-
+ 
 import matplotlib
 matplotlib.use("Agg")  # Needed so matplotlib works without a screen (just saves images)
 import matplotlib.pyplot as plt
-
-
+ 
+ 
 def generate_graph(df, column, filename, y_label):
     """
     Creates a line graph comparing the last 20 minutes of data
-    at 2m and 4m for a given column (e.g. "temperature" or "light"),
+    at 2m and 4m for a given column (e.g. "temperature", "light" or "turbidity"),
     and saves it as an image inside the static folder.
     """
     last_20_2m = get_last_20_minutes(df, 2)
     last_20_4m = get_last_20_minutes(df, 4)
-
+ 
     plt.figure(figsize=(6, 4))
-
+ 
     if not last_20_2m.empty:
         plt.plot(last_20_2m["created_at"], last_20_2m[column], marker="o", label="2 meters")
-
+ 
     if not last_20_4m.empty:
         plt.plot(last_20_4m["created_at"], last_20_4m[column], marker="o", label="4 meters")
-
+ 
     plt.xlabel("Time")
     plt.ylabel(y_label)
     plt.legend()
     plt.xticks(rotation=45)
     plt.tight_layout()
-
+ 
     plt.savefig(STATIC_DIR / filename)
     plt.close()
-
-
+ 
+ 
 @app.route("/")
 def dashboard():
     data = load_readings()
     table_2m = get_table_readings(data, 2)
     table_4m = get_table_readings(data, 4)
-
-    # Generate both graphs
+ 
+    # Generate the three graphs
     generate_graph(data, "temperature", "temp_graph.png", "Temperature (°C)")
     generate_graph(data, "light", "light_graph.png", "Light (lux)")
-
+    generate_graph(data, "turbidity", "turbidity_graph.png", "Turbidity (NTU)")
+ 
     # Calculate the change sentences
     last_20_2m = get_last_20_minutes(data, 2)
     last_20_4m = get_last_20_minutes(data, 4)
-
+ 
     changes = {
         "temp_2m": calculate_change(last_20_2m, "temperature"),
         "temp_4m": calculate_change(last_20_4m, "temperature"),
         "light_2m": calculate_change(last_20_2m, "light"),
         "light_4m": calculate_change(last_20_4m, "light"),
+        "turb_2m": calculate_change(last_20_2m, "turbidity"),
+        "turb_4m": calculate_change(last_20_4m, "turbidity"),
     }
-
+ 
     return render_template(
         "index.html",
         table_2m=table_2m,
         table_4m=table_4m,
         changes=changes,
     )
-
-
+ 
+ 
 if __name__ == "__main__":
     app.run(debug=True)
 
