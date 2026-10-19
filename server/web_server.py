@@ -13,19 +13,39 @@ STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
 
+TEMP_RANGE = (-5, 40)   # temperaturas aceptadas en °C (ajustar con Jakob)
+
+
 def load_readings():
     """
-    Reads the data file and returns it as a clean DataFrame,
+    Reads the data file, cleans it, and returns it as a DataFrame,
     ready to be used by the table and the graphs.
     """
-    df = pd.read_csv(DATA_FILE, header=None,
-                     names=["date", "time", "hub", "temp", "light", "turbidity", "gps_long", "gps_alt"])
+    columns = ["created_at", "depth_m", "temperature", "light", "turbidity"]
 
-    # Combine "date" and "time" into a single real datetime column
-    df["created_at"] = pd.to_datetime(df["date"] + " " + df["time"])
+    try:
+        df = pd.read_csv(DATA_FILE, header=None,
+                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_long", "gps_alt"])
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame(columns=columns)   # empty file: no data yet
+
+    # 1. Sensor columns to numbers (garbage text becomes NaN)
+    for col in ["hub", "temp", "light", "turbidity"]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    # 2. Combine "date" and "time" into a real datetime (invalid becomes NaT)
+    df["created_at"] = pd.to_datetime(df["date"].astype(str) + " " + df["time"].astype(str),
+                                      errors="coerce")
+
+    # 3. Drop incomplete rows
+    df = df.dropna(subset=["created_at", "hub", "temp", "light", "turbidity"])
+
+    # 4. Drop impossible values
+    df = df[df["temp"].between(*TEMP_RANGE) & (df["light"] >= 0) & (df["turbidity"] >= 0)]
 
     # Convert hub number into depth in meters: hub 1 = 2m, hub 2 = 4m
     df["depth_m"] = df["hub"].map({1: 2, 2: 4})
+    df = df.dropna(subset=["depth_m"])
 
     # Keep only the columns we care about, with their final names
     df = df[["created_at", "depth_m", "temp", "light", "turbidity"]]
