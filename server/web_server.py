@@ -12,32 +12,31 @@ DATA_FILE = BASE_DIR.parent / "data" / "test_data.csv"
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
-
 TEMP_RANGE = (-5, 40)   # temperaturas aceptadas en °C (ajustar con Jakob)
 
 
 def load_readings():
     """
     Reads the data file, cleans it, and returns it as a DataFrame,
-    ready to be used by the table and the graphs.
+    ready to be used by the table, the graphs and the map.
     """
-    columns = ["created_at", "depth_m", "temperature", "light", "turbidity"]
+    columns = ["created_at", "depth_m", "temperature", "light", "turbidity", "gps_lat", "gps_lon"]
 
     try:
         df = pd.read_csv(DATA_FILE, header=None,
-                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_long", "gps_alt"])
+                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_lat", "gps_lon"])
     except pd.errors.EmptyDataError:
         return pd.DataFrame(columns=columns)   # empty file: no data yet
 
-    # 1. Sensor columns to numbers (garbage text becomes NaN)
-    for col in ["hub", "temp", "light", "turbidity"]:
+    # 1. Number columns to numbers (garbage text becomes NaN)
+    for col in ["hub", "temp", "light", "turbidity", "gps_lat", "gps_lon"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
     # 2. Combine "date" and "time" into a real datetime (invalid becomes NaT)
     df["created_at"] = pd.to_datetime(df["date"].astype(str) + " " + df["time"].astype(str),
                                       errors="coerce")
 
-    # 3. Drop incomplete rows
+    # 3. Drop incomplete rows (GPS is allowed to be empty)
     df = df.dropna(subset=["created_at", "hub", "temp", "light", "turbidity"])
 
     # 4. Drop impossible values
@@ -48,7 +47,7 @@ def load_readings():
     df = df.dropna(subset=["depth_m"])
 
     # Keep only the columns we care about, with their final names
-    df = df[["created_at", "depth_m", "temp", "light", "turbidity"]]
+    df = df[["created_at", "depth_m", "temp", "light", "turbidity", "gps_lat", "gps_lon"]]
     df = df.rename(columns={"temp": "temperature"})
 
     # Sort by date, oldest to newest
@@ -118,6 +117,27 @@ def calculate_change(last_20_min_df, column):
 
     return round(last_value - first_value, 2)
 
+
+def get_last_position(df):
+    """
+    Returns the most recent valid GPS position as {"lat", "lon", "time"},
+    or None if there is no valid GPS data yet.
+    """
+    gps_df = df.dropna(subset=["gps_lat", "gps_lon"])
+    gps_df = gps_df[gps_df["gps_lat"].between(-90, 90) & gps_df["gps_lon"].between(-180, 180)]
+    gps_df = gps_df[~((gps_df["gps_lat"] == 0) & (gps_df["gps_lon"] == 0))]   # (0, 0) = no GPS fix
+
+    if gps_df.empty:
+        return None
+
+    last = gps_df.sort_values("created_at").iloc[-1]
+    return {
+        "lat": float(last["gps_lat"]),
+        "lon": float(last["gps_lon"]),
+        "time": str(last["created_at"]),
+    }
+
+
 import matplotlib
 matplotlib.use("Agg")  # Needed so matplotlib works without a screen (just saves images)
 import matplotlib.pyplot as plt
@@ -177,12 +197,16 @@ def dashboard():
     # Function 3: AI predictions
     ai = get_ai_conclusions(data.to_dict("records"))
 
+    # Last known GPS position, for the map
+    position = get_last_position(data)
+
     return render_template(
         "index.html",
         table_2m=table_2m,
         table_4m=table_4m,
         changes=changes,
         ai=ai,
+        position=position,
     )
 
 

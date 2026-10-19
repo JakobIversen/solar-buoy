@@ -96,10 +96,37 @@
 
   </div>
 
-    <h2 style="text-align: center;">AI Predictions</h2>
+  <h2 style="text-align: center;">AI Predictions</h2>
 
   <div style="text-align: center;">
     <p>{{ ai.summary }}</p>
+  </div>
+
+  <h2 style="text-align: center;">Buoy Location</h2>
+
+  <div style="text-align: center;">
+    {% if position %}
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+      <div id="map" data-lat="{{ position.lat }}" data-lon="{{ position.lon }}"
+           style="width: 500px; height: 300px; margin: 0 auto; border: 1px solid #999;"></div>
+      <p>Last known position: {{ position.time }} ({{ position.lat }}, {{ position.lon }})</p>
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+      <script>
+        const mapDiv = document.getElementById("map");
+        const lat = parseFloat(mapDiv.dataset.lat);
+        const lon = parseFloat(mapDiv.dataset.lon);
+        const buoyMap = L.map("map").setView([lat, lon], 15);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(buoyMap);
+        L.circleMarker([lat, lon], {
+          radius: 9, color: "#7f1d1d", weight: 2, fillColor: "#ef4444", fillOpacity: 1
+        }).addTo(buoyMap);
+      </script>
+    {% else %}
+      <p>GPS position not available yet.</p>
+    {% endif %}
   </div>
 
   </div>
