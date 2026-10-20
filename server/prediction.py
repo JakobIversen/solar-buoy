@@ -16,7 +16,7 @@ import numpy as np
 DATA_FILE = "nemo_data.csv"
 HUB_TO_DEPTH = {1: "2m", 2: "4m"}   # from Jakub's schema
 DEPTHS = ["2m", "4m"]
-SENSOR_COLUMNS = ["temperature", "light"]
+SENSOR_COLUMNS = ["temperature", "light", "turbidity"]
 
 WINDOW_MINUTES = 20   # how far back to look, within today's session
 HORIZON_MINUTES = 10  # how far ahead to predict
@@ -25,7 +25,7 @@ SESSION_GAP_MINUTES = 5  # a gap bigger than this means "a previous day", not "t
 
 def load_data(data_file=DATA_FILE):
     df = pd.read_csv(data_file, header=None,
-                      names=["date", "time", "hub", "temperature", "light", "gps_lat", "gps_lon"])
+                      names=["date", "time", "hub", "temperature", "light", "turbidity", "gps_lat", "gps_lon"])
     df["timestamp"] = pd.to_datetime(df["date"] + " " + df["time"])
     df["depth"] = df["hub"].map(HUB_TO_DEPTH)
     return df.drop(columns=["date", "time", "hub"])
@@ -90,7 +90,7 @@ def predict_all(df=None):
     for depth in DEPTHS:
         for sensor in SENSOR_COLUMNS:
             elapsed, values = get_recent_window(session_df, sensor, depth)
-            lower_bound = 0 if sensor == "light" else None
+            lower_bound = 0 if sensor in ("light", "turbidity") else None
             predictions[depth][sensor] = fit_and_predict(elapsed, values, lower_bound=lower_bound)
             #predictions[depth][sensor] = fit_and_predict(elapsed, values) 
 
