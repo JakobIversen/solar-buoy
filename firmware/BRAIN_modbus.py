@@ -11,9 +11,13 @@ WIFI_SSID = "Z Fold7"
 WIFI_PASSWORD = "Passwords"
 LAPTOP_IP = "10.179.137.195"   # laptop's IPv4 address on the same network (ipconfig)
 LAPTOP_PORT = 5005
+GPS_TX_PIN = 17   # Brain TX -> GPS RX
+GPS_RX_PIN = 18   # Brain RX <- GPS TX
+
 # ------------------------------------------
 
 uart = UART(1, baudrate=9600, tx=43, rx=44, timeout=20)
+gps_uart = UART(2, baudrate=9600, tx=GPS_TX_PIN, rx=GPS_RX_PIN, rxbuf=1024, timeout=0)
 
 
 def crc16(data):
@@ -77,6 +81,56 @@ def decode(regs):
     return temp, lux
 
 
+# ---------------- GPS (NEO-7M, NMEA on UART2) ----------------
+def nmea_ok(line):
+    """Check the NMEA XOR checksum (also rejects the partial line after a flush)."""
+    if not line.startswith("$") or "*" not in line:
+        return False
+    body, cs = line[1:].split("*", 1)
+    x = 0
+    for c in body:
+        x ^= ord(c)
+    try:
+        return x == int(cs[:2], 16)
+    except ValueError:
+        return False
+
+
+def to_deg(value, hemi):
+    """NMEA ddmm.mmmm / dddmm.mmmm -> signed decimal degrees."""
+    if not value:
+        return None
+    dot = value.index(".")
+    deg = float(value[:dot - 2]) + float(value[dot - 2:]) / 60
+    return -deg if hemi in ("S", "W") else deg
+
+
+def read_gps(timeout_ms=2000):
+    """Waits for one fresh RMC sentence. Returns {"gps_lat", "gps_lon"}; None without a fix."""
+    while gps_uart.any():                      # drop stale data from the sleep period
+        gps_uart.read()
+    buf = b""
+    t0 = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), t0) < timeout_ms:
+        if gps_uart.any():
+            buf += gps_uart.read()
+            while b"\n" in buf:
+                raw, buf = buf.split(b"\n", 1)
+                try:
+                    line = raw.decode().strip()
+                except Exception:
+                    continue
+                if line[3:6] != "RMC" or not nmea_ok(line):
+                    continue
+                f = line.split(",")
+                # f[2]=A (fix) / V (no fix), f[3],f[4]=lat,N/S, f[5],f[6]=lon,E/W
+                if f[2] == "A":
+                    return {"gps_lat": to_deg(f[3], f[4]), "gps_lon": to_deg(f[5], f[6])}
+                return {"gps_lat": None, "gps_lon": None}
+        time.sleep_ms(10)
+    return {"gps_lat": None, "gps_lon": None}
+
+
 # ---------------- Wi-Fi / laptop link ----------------
 wlan = network.WLAN(network.STA_IF)
 sock = None
@@ -121,6 +175,8 @@ if SEND_TO_LAPTOP:
     wifi_connect()
 
 while True:
+    gps = read_gps()                   # once per cycle, shared by all hubs
+    print("GPS:", gps)
     for hub in HUBS:
         regs, status = read_input_registers(hub, 0, 4)
         if regs is None:
@@ -131,5 +187,7 @@ while True:
         if SEND_TO_LAPTOP:
             if not wlan.isconnected():
                 wifi_connect(5)
-            send_to_laptop({"hub": hub, "temp_c": temp, "lux": lux})
+            record = {"hub": hub, "temp_c": temp, "lux": lux}
+            record.update(gps)
+            send_to_laptop(record)
     time.sleep(POLL_INTERVAL_S)
