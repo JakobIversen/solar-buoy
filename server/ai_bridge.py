@@ -2,9 +2,10 @@
 ai_bridge.py
 Adapter between the web page and prediction.py.
 
-The web page uses the agreed contract:
-    input : list of dictionaries (one per reading)
-    output: {"summary": "text..."}
+The web page gets a dictionary with:
+    "summary"        : a sentence with the predictions (fallback text)
+    "predictions"    : the numbers, e.g. {"2m": {"temperature": 22.9, ...}, "4m": {...}}
+    "horizon_minutes": how many minutes ahead the prediction is
 
 prediction.py works with a DataFrame and returns numbers per depth/sensor.
 This file converts between the two, so prediction.py needs no changes.
@@ -22,7 +23,8 @@ def get_ai_conclusions(readings):
     try:
         df = pd.DataFrame(readings)
         if df.empty:
-            return {"summary": "No data yet, so no prediction is available."}
+            return {"summary": "No data yet, so no prediction is available.",
+                    "predictions": None}
 
         # Translate our column names to the ones prediction.py expects
         df = df.rename(columns={"created_at": "timestamp"})
@@ -31,7 +33,8 @@ def get_ai_conclusions(readings):
         predictions = predict_all(df)
     except Exception:
         traceback.print_exc()   # shows the real error in the terminal
-        return {"summary": "Prediction not available right now."}
+        return {"summary": "Prediction not available right now.",
+                "predictions": None}
 
     parts = []
     for depth, sensors in predictions.items():
@@ -44,4 +47,9 @@ def get_ai_conclusions(readings):
         parts.append(f"at {depth} — " + ", ".join(values))
 
     summary = f"Predicted values {HORIZON_MINUTES} minutes from now: " + "; ".join(parts) + "."
-    return {"summary": summary}
+
+    return {
+        "summary": summary,
+        "predictions": predictions,
+        "horizon_minutes": HORIZON_MINUTES,
+    }

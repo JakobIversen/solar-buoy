@@ -2,9 +2,130 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>NEMO &amp; DORI — Marine Monitoring</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DORI — Data-driven Ocean Research Interface for NEMO</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.5;
+    }
+
+    .page {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 48px 32px 80px;
+    }
+
+    .section {
+      margin-bottom: 72px;
+      text-align: center;
+    }
+
+    .section h2 {
+      margin: 0 0 28px;
+    }
+
+    .header h1 {
+      margin: 0;
+      padding-left: 0.06em;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: clamp(64px, 12vw, 120px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      color: #0f2a47;
+    }
+
+    .header .subtitle {
+      margin: 16px 0 36px;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: clamp(13px, 2.4vw, 30px);
+      white-space: nowrap;
+      color: #0f2a47;
+    }
+
+    .header .subtitle span {
+      color: #1f78a8;
+    }
+
+    .refresh-btn {
+      font-size: 20px;
+      padding: 14px 40px;
+      cursor: pointer;
+      border: 1px solid #888;
+      border-radius: 14px;
+      background: #f0f0f0;
+    }
+
+    .refresh-btn:hover {
+      background: #e2e2e2;
+    }
+
+    .tables {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 48px;
+    }
+
+    .pred-tables {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 48px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .tables table,
+    .pred-tables table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .tables th,
+    .tables td,
+    .pred-tables th,
+    .pred-tables td {
+      border: 1px solid #999;
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    .pred-tables h3 {
+      margin: 0 0 12px;
+    }
+
+    .graphs {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 56px;
+    }
+
+    .graphs > div {
+      width: 100%;
+      max-width: 800px;
+    }
+
+    .graphs img {
+      width: 100%;
+      height: auto;
+    }
+
+    .graphs p {
+      margin: 8px 0;
+    }
+
+    .map-box {
+      width: 100%;
+      max-width: 800px;
+      height: 450px;
+      margin: 0 auto 16px;
+      border: 1px solid #999;
+    }
+  </style>
 </head>
-<body style="text-align: center;">
+<body>
 
 {% macro row(label, r) %}
   <tr>
@@ -26,89 +147,120 @@
   {% else %}— not enough readings yet.{% endif %}</p>
 {% endmacro %}
 
-  <div style="display: inline-block; text-align: left;">
+<div class="page">
 
-  <div style="text-align: center;">
-    <h1>NEMO &amp; DORI — Marine Monitoring</h1>
+  <div class="section header">
+    <h1>DORI</h1>
+    <p class="subtitle">Data-driven Ocean Research Interface <span>for NEMO</span></p>
 
     <form method="get" action="/">
-      <button type="submit">Refresh</button>
+      <button type="submit" class="refresh-btn">Refresh</button>
     </form>
   </div>
 
-  <div style="display: flex; gap: 40px; width: 100%; justify-content: center;">
+  <div class="section">
+    <div class="tables">
 
-    <div>
-      <h2>Raw Data — 2 meters</h2>
-      <table border="1">
-        <tr>
-          <th>When</th>
-          <th>Time</th>
-          <th>Temperature (°C)</th>
-          <th>Light (lux)</th>
-          <th>Turbidity (NTU)</th>
-        </tr>
-        {{ row("Current", table_2m.current) }}
-        {{ row("24h ago", table_2m["24h_ago"]) }}
-        {{ row("48h ago", table_2m["48h_ago"]) }}
-      </table>
+      <div>
+        <h2>Raw Data — 2 meters</h2>
+        <table>
+          <tr>
+            <th>When</th>
+            <th>Time</th>
+            <th>Temperature (°C)</th>
+            <th>Light (lux)</th>
+            <th>Turbidity (NTU)</th>
+          </tr>
+          {{ row("Current", table_2m.current) }}
+          {{ row("24h ago", table_2m["24h_ago"]) }}
+          {{ row("48h ago", table_2m["48h_ago"]) }}
+        </table>
+      </div>
+
+      <div>
+        <h2>Raw Data — 4 meters</h2>
+        <table>
+          <tr>
+            <th>When</th>
+            <th>Time</th>
+            <th>Temperature (°C)</th>
+            <th>Light (lux)</th>
+            <th>Turbidity (NTU)</th>
+          </tr>
+          {{ row("Current", table_4m.current) }}
+          {{ row("24h ago", table_4m["24h_ago"]) }}
+          {{ row("48h ago", table_4m["48h_ago"]) }}
+        </table>
+      </div>
+
     </div>
-
-    <div>
-      <h2>Raw Data — 4 meters</h2>
-      <table border="1">
-        <tr>
-          <th>When</th>
-          <th>Time</th>
-          <th>Temperature (°C)</th>
-          <th>Light (lux)</th>
-          <th>Turbidity (NTU)</th>
-        </tr>
-        {{ row("Current", table_4m.current) }}
-        {{ row("24h ago", table_4m["24h_ago"]) }}
-        {{ row("48h ago", table_4m["48h_ago"]) }}
-      </table>
-    </div>
-
   </div>
 
-  <h2 style="text-align: center;">Analytics — Last 20 Minutes</h2>
+  <div class="section">
+    <h2>Analytics — Last 20 Minutes</h2>
 
-  <div style="display: flex; flex-wrap: wrap; gap: 40px; width: 100%; justify-content: center;">
+    <div class="graphs">
 
-    <div>
-      <img src="{{ url_for('static', filename='temp_graph.png') }}" alt="Temperature graph">
-      {{ change_sentence("Temperature", 2, changes.temp_2m, "°C") }}
-      {{ change_sentence("Temperature", 4, changes.temp_4m, "°C") }}
+      <div>
+        <img src="{{ url_for('static', filename='temp_graph.png') }}" alt="Temperature graph">
+        {{ change_sentence("Temperature", 2, changes.temp_2m, "°C") }}
+        {{ change_sentence("Temperature", 4, changes.temp_4m, "°C") }}
+      </div>
+
+      <div>
+        <img src="{{ url_for('static', filename='light_graph.png') }}" alt="Light graph">
+        {{ change_sentence("Light", 2, changes.light_2m, " lux") }}
+        {{ change_sentence("Light", 4, changes.light_4m, " lux") }}
+      </div>
+
+      <div>
+        <img src="{{ url_for('static', filename='turbidity_graph.png') }}" alt="Turbidity graph">
+        {{ change_sentence("Turbidity", 2, changes.turb_2m, " NTU") }}
+        {{ change_sentence("Turbidity", 4, changes.turb_4m, " NTU") }}
+      </div>
+
     </div>
-
-    <div>
-      <img src="{{ url_for('static', filename='light_graph.png') }}" alt="Light graph">
-      {{ change_sentence("Light", 2, changes.light_2m, " lux") }}
-      {{ change_sentence("Light", 4, changes.light_4m, " lux") }}
-    </div>
-
-    <div>
-      <img src="{{ url_for('static', filename='turbidity_graph.png') }}" alt="Turbidity graph">
-      {{ change_sentence("Turbidity", 2, changes.turb_2m, " NTU") }}
-      {{ change_sentence("Turbidity", 4, changes.turb_4m, " NTU") }}
-    </div>
-
   </div>
 
-  <h2 style="text-align: center;">AI Predictions</h2>
+  <div class="section">
+    <h2>AI Predictions</h2>
 
-  <div style="text-align: center;">
-    <p>{{ ai.summary }}</p>
+    {% if ai.predictions %}
+      {% set labels = {"temperature": ["Temperature", "°C"], "light": ["Light", "lux"], "turbidity": ["Turbidity", "NTU"]} %}
+      {% set depth_names = {"2m": "2 meters", "4m": "4 meters"} %}
+
+      <p>Predicted values for the next {{ ai.horizon_minutes | default(10) }} minutes from now:</p>
+
+      <div class="pred-tables">
+        {% for depth, sensors in ai.predictions.items() %}
+          <div>
+            <h3>{{ depth_names.get(depth, depth) }}</h3>
+            <table>
+              <tr>
+                <th>Sensor</th>
+                <th>Predicted value</th>
+              </tr>
+              {% for sensor, value in sensors.items() %}
+                {% set info = labels.get(sensor, [sensor, ""]) %}
+                <tr>
+                  <td>{{ info[0] }}</td>
+                  <td>{% if value is not none %}{{ value }} {{ info[1] }}{% else %}Not enough data yet{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </table>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>{{ ai.summary }}</p>
+    {% endif %}
   </div>
 
-  <h2 style="text-align: center;">Buoy Location</h2>
-
-  <div style="text-align: center;">
+  <div class="section">
+    <h2>Buoy Location</h2>
     {% if position %}
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-      <div id="map" data-lat="{{ position.lat }}" data-lon="{{ position.lon }}"
-           style="width: 500px; height: 300px; margin: 0 auto; border: 1px solid #999;"></div>
+      <div id="map" class="map-box" data-lat="{{ position.lat }}" data-lon="{{ position.lon }}"></div>
       <p>Last known position: {{ position.time }} ({{ position.lat }}, {{ position.lon }})</p>
       <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
       <script>
@@ -129,6 +281,6 @@
     {% endif %}
   </div>
 
-  </div>
+</div>
 </body>
 </html>

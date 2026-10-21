@@ -141,6 +141,7 @@ def get_last_position(df):
 import matplotlib
 matplotlib.use("Agg")  # Needed so matplotlib works without a screen (just saves images)
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 
 
 def generate_graph(df, column, filename, y_label):
@@ -152,22 +153,26 @@ def generate_graph(df, column, filename, y_label):
     last_20_2m = get_last_20_minutes(df, 2)
     last_20_4m = get_last_20_minutes(df, 4)
 
-    plt.figure(figsize=(6, 4))
+    fig, ax = plt.subplots(figsize=(8, 4.5))
 
     if not last_20_2m.empty:
-        plt.plot(last_20_2m["created_at"], last_20_2m[column], marker="o", label="2 meters")
+        ax.plot(last_20_2m["created_at"], last_20_2m[column],
+                marker="o", markersize=4, linewidth=1.5, label="2 meters")
 
     if not last_20_4m.empty:
-        plt.plot(last_20_4m["created_at"], last_20_4m[column], marker="o", label="4 meters")
+        ax.plot(last_20_4m["created_at"], last_20_4m[column],
+                marker="o", markersize=4, linewidth=1.5, label="4 meters")
 
-    plt.xlabel("Time")
-    plt.ylabel(y_label)
-    plt.legend()
-    plt.xticks(rotation=45)
-    plt.tight_layout()
+    ax.set_xlabel("Time")
+    ax.set_ylabel(y_label)
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))
+    ax.tick_params(axis="x", rotation=45)
+    fig.tight_layout()
 
-    plt.savefig(STATIC_DIR / filename)
-    plt.close()
+    fig.savefig(STATIC_DIR / filename, dpi=150)
+    plt.close(fig)
 
 
 @app.route("/")
