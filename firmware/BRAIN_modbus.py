@@ -3,9 +3,9 @@ from binascii import hexlify
 import time, json, struct, network, socket
 
 # ---------------- settings ----------------
-HUBS = [1, 2]                 # Modbus slave addresses to poll; use [1, 2] once HUB2 is wired
-POLL_INTERVAL_S = 60        # testing value; set to 60 for the real once-a-minute logging
-SEND_TO_LAPTOP = True     # step 1: False (Modbus only, USB terminal). Step 2: True
+HUBS = [1, 2]                # Modbus slave addresses to poll. [1, 2] is both hubs
+POLL_INTERVAL_S = 60       # Testing value; set to 60 for the real once-a-minute logging
+SEND_TO_LAPTOP = True     # False = (Modbus only, USB terminal). True = Active
 
 WIFI_SSID = "Z Fold7"
 WIFI_PASSWORD = "Passwords"
@@ -175,7 +175,7 @@ if SEND_TO_LAPTOP:
     wifi_connect()
 
 while True:
-    gps = read_gps()                   # once per cycle, shared by all hubs
+    gps = read_gps()                 
     print("GPS:", gps)
     for hub in HUBS:
         regs, status = read_input_registers(hub, 0, 4)
