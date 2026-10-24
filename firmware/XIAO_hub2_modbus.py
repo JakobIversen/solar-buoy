@@ -16,7 +16,7 @@ NUM_REGS = 5
 # Its output is above 3.3 V, so it must go through a voltage divider into the ADC pin.
 TURB_CONNECTED = False   # set True once the sensor is wired, until then turbidity is reported invalid
 TURB_PIN = 1             # A0 / D0 on the XIAO ESP32-S3 (placeholder, change to the real pin)
-TURB_DIVIDER = 2.0       # sensor volts / ADC-pin volts, e.g. 2.0 for a 10k/10k divider
+TURB_DIVIDER = 1.5       # sensor volts / ADC-pin volts: 10k top / 20k bottom divider = 30/20
 
 uart = UART(1, baudrate=9600, tx=43, rx=44, timeout=20)
 i2c = I2C(0, sda=Pin(5), scl=Pin(6), freq=100000)

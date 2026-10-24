@@ -24,8 +24,7 @@ def load_readings():
 
     try:
         df = pd.read_csv(DATA_FILE, header=None,
-                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_lat", "gps_lon",
-                                "laptop_time", "time_source"])
+                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_lat", "gps_lon"])
     except pd.errors.EmptyDataError:
         return pd.DataFrame(columns=columns)   # empty file: no data yet
 
