@@ -26,7 +26,9 @@ SESSION_GAP_MINUTES = 5  # a gap bigger than this means "a previous day", not "t
 
 def load_data(data_file=DATA_FILE):
     df = pd.read_csv(data_file, header=None,
-                      names=["date", "time", "hub", "temperature", "light", "turbidity", "gps_lat", "gps_lon"])
+                      names=["date", "time", "hub", "temperature", "light", "turbidity", "gps_lat", "gps_lon",
+                             "laptop_time", "time_source"])
+    df = df.drop(columns=["laptop_time", "time_source"])
     df["timestamp"] = pd.to_datetime(df["date"] + " " + df["time"])
     df["depth"] = df["hub"].map(HUB_TO_DEPTH)
     return df.drop(columns=["date", "time", "hub"])
