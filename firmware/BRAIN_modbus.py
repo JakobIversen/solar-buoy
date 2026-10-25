@@ -7,8 +7,8 @@ HUBS = [1, 2]                # Modbus slave addresses to poll. [1, 2] is both hu
 POLL_INTERVAL_S = 60       # Testing value; set to 60 for the real once-a-minute logging
 SEND_TO_LAPTOP = True     # False = (Modbus only, USB terminal). True = Active
 
-WIFI_SSID = "Z Fold7"
-WIFI_PASSWORD = "Passwords"
+# secrets.py  (on the Brain only, NOT in git)
+from secrets import WIFI_SSID, WIFI_PASSWORD
 LAPTOP_IP = "10.179.137.195"   # laptop's IPv4 address on the same network (ipconfig)
 LAPTOP_PORT = 5005
 GPS_TX_PIN = 17   # Brain TX -> GPS RX
