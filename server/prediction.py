@@ -26,8 +26,10 @@ SESSION_GAP_MINUTES = 5  # a gap bigger than this means "a previous day", not "t
 
 def load_data(data_file=DATA_FILE):
     df = pd.read_csv(data_file, header=None,
-                      names=["date", "time", "hub", "temperature", "light", "turbidity", "gps_lat", "gps_lon"])
-    df["timestamp"] = pd.to_datetime(df["date"] + " " + df["time"])
+                      names=["date", "time", "hub", "temperature", "lux", "turbidity", "gps_lat", "gps_lon"])
+    # Rows without a GPS fix have no date/time; they become NaT and are dropped
+    df["timestamp"] = pd.to_datetime(df["date"].astype(str) + " " + df["time"].astype(str), errors="coerce")
+    df = df.dropna(subset=["timestamp"])
     df["depth"] = df["hub"].map(HUB_TO_DEPTH)
     return df.drop(columns=["date", "time", "hub"])
 
@@ -91,7 +93,7 @@ def predict_all(df=None):
     for depth in DEPTHS:
         for sensor in SENSOR_COLUMNS:
             elapsed, values = get_recent_window(session_df, sensor, depth)
-            lower_bound = 0 if sensor in ("light", "turbidity") else None
+            lower_bound = 0 if sensor in ("lux", "turbidity") else None
             predictions[depth][sensor] = fit_and_predict(elapsed, values, lower_bound=lower_bound)
             #predictions[depth][sensor] = fit_and_predict(elapsed, values) 
 

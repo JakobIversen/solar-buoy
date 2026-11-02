@@ -3,12 +3,12 @@ from binascii import hexlify
 import time, json, struct, network, socket
 
 # ---------------- settings ----------------
-HUBS = [1, 2]                 # Modbus slave addresses to poll; use [1, 2] once HUB2 is wired
-POLL_INTERVAL_S = 60        # testing value; set to 60 for the real once-a-minute logging
-SEND_TO_LAPTOP = True     # step 1: False (Modbus only, USB terminal). Step 2: True
+HUBS = [1, 2]                # Modbus slave addresses to poll. [1, 2] is both hubs
+POLL_INTERVAL_S = 60       # Testing value; set to 60 for the real once-a-minute logging
+SEND_TO_LAPTOP = True     # False = (Modbus only, USB terminal). True = Active
 
-WIFI_SSID = "Z Fold7"
-WIFI_PASSWORD = "Passwords"
+# secrets.py  (on the Brain only, NOT in git)
+from secrets import WIFI_SSID, WIFI_PASSWORD
 LAPTOP_IP = "10.179.137.195"   # laptop's IPv4 address on the same network (ipconfig)
 LAPTOP_PORT = 5005
 GPS_TX_PIN = 17   # Brain TX -> GPS RX
@@ -73,12 +73,13 @@ def read_input_registers(addr, start, qty, timeout_ms=500):
 
 
 def decode(regs):
-    temp_raw, lux_hi, lux_lo, status = regs
+    temp_raw, lux_hi, lux_lo, status, turb_raw = regs
     if temp_raw >= 0x8000:
         temp_raw -= 0x10000
     temp = None if status & 1 else temp_raw / 100
     lux = None if status & 2 else ((lux_hi << 16) | lux_lo) / 100
-    return temp, lux
+    turb = None if status & 4 else turb_raw / 10
+    return temp, lux, turb
 
 
 # ---------------- GPS (NEO-7M, NMEA on UART2) ----------------
@@ -105,8 +106,12 @@ def to_deg(value, hemi):
     return -deg if hemi in ("S", "W") else deg
 
 
+NO_GPS = {"gps_lat": None, "gps_lon": None, "gps_date": None, "gps_time": None}
+
+
 def read_gps(timeout_ms=2000):
-    """Waits for one fresh RMC sentence. Returns {"gps_lat", "gps_lon"}; None without a fix."""
+    """Waits for one fresh RMC sentence. Returns {"gps_lat", "gps_lon", "gps_date", "gps_time"}
+    (date "YYYY-MM-DD" and time "HH:MM:SS" in UTC); all None without a fix."""
     while gps_uart.any():                      # drop stale data from the sleep period
         gps_uart.read()
     buf = b""
@@ -123,12 +128,16 @@ def read_gps(timeout_ms=2000):
                 if line[3:6] != "RMC" or not nmea_ok(line):
                     continue
                 f = line.split(",")
-                # f[2]=A (fix) / V (no fix), f[3],f[4]=lat,N/S, f[5],f[6]=lon,E/W
-                if f[2] == "A":
-                    return {"gps_lat": to_deg(f[3], f[4]), "gps_lon": to_deg(f[5], f[6])}
-                return {"gps_lat": None, "gps_lon": None}
+                # f[1]=hhmmss.ss UTC, f[2]=A (fix) / V (no fix), f[3],f[4]=lat,N/S,
+                # f[5],f[6]=lon,E/W, f[9]=ddmmyy. Time is only trusted with a fix.
+                if len(f) > 9 and f[2] == "A" and len(f[1]) >= 6 and len(f[9]) == 6:
+                    t, d = f[1], f[9]
+                    return {"gps_lat": to_deg(f[3], f[4]), "gps_lon": to_deg(f[5], f[6]),
+                            "gps_date": "20%s-%s-%s" % (d[4:6], d[2:4], d[0:2]),
+                            "gps_time": "%s:%s:%s" % (t[0:2], t[2:4], t[4:6])}
+                return NO_GPS
         time.sleep_ms(10)
-    return {"gps_lat": None, "gps_lon": None}
+    return NO_GPS
 
 
 # ---------------- Wi-Fi / laptop link ----------------
@@ -175,19 +184,19 @@ if SEND_TO_LAPTOP:
     wifi_connect()
 
 while True:
-    gps = read_gps()                   # once per cycle, shared by all hubs
+    gps = read_gps()                 
     print("GPS:", gps)
     for hub in HUBS:
-        regs, status = read_input_registers(hub, 0, 4)
+        regs, status = read_input_registers(hub, 0, 5)
         if regs is None:
             print("HUB%d ERROR: %s" % (hub, status))
             continue
-        temp, lux = decode(regs)
-        print("HUB%d temp_C: %s lux: %s" % (hub, temp, lux))
+        temp, lux, turb = decode(regs)
+        print("HUB%d temp_C: %s lux: %s turbidity_NTU: %s" % (hub, temp, lux, turb))
         if SEND_TO_LAPTOP:
             if not wlan.isconnected():
                 wifi_connect(5)
-            record = {"hub": hub, "temp_c": temp, "lux": lux}
+            record = {"hub": hub, "temp_c": temp, "lux": lux, "turbidity": turb}
             record.update(gps)
             send_to_laptop(record)
     time.sleep(POLL_INTERVAL_S)

@@ -1,4 +1,4 @@
-from machine import Pin, I2C, UART
+from machine import Pin, I2C, UART, ADC
 from binascii import hexlify
 import onewire, ds18x20, struct, time
 
@@ -8,13 +8,21 @@ HUB_ADDR = 1
 #   0: temperature in 0.01 C, signed 16-bit (two's complement)
 #   1: lux x100, high 16 bits
 #   2: lux x100, low 16 bits
-#   3: status bits: bit0 = temperature invalid, bit1 = lux invalid
-NUM_REGS = 4
+#   3: status bits: bit0 = temperature invalid, bit1 = lux invalid, bit2 = turbidity invalid
+#   4: turbidity in 0.1 NTU, unsigned 16-bit
+NUM_REGS = 5
+
+# DFRobot SEN0189 turbidity sensor (analog, 0-4.5 V at 5 V supply).
+# Its output is above 3.3 V, so it must go through a voltage divider into the ADC pin.
+TURB_CONNECTED = True    # set True once the sensor is wired, until then turbidity is reported invalid
+TURB_PIN = 2             # A1 / D1 on the XIAO ESP32-S3 (GPIO2)
+TURB_DIVIDER = 1.5       # sensor volts / ADC-pin volts: 10k top / 20k bottom divider = 30/20
 
 uart = UART(1, baudrate=9600, tx=43, rx=44, timeout=20)
 i2c = I2C(0, sda=Pin(5), scl=Pin(6), freq=100000)
 ds = ds18x20.DS18X20(onewire.OneWire(Pin(4)))
 roms = ds.scan()
+turb_adc = ADC(Pin(TURB_PIN), atten=ADC.ATTN_11DB)  # 11 dB = about 0-3.1 V range
 
 # VEML7700: gain x1, 100 ms integration, powered on
 try:
@@ -43,10 +51,10 @@ def with_crc(frame):
     return frame + bytes([c & 0xFF, c >> 8])  # CRC is sent low byte first
 
 
-regs = [0, 0, 0, 0b11]  # both invalid until the first successful read
+regs = [0, 0, 0, 0b111, 0]  # all invalid until the first successful read
 
 
-def update_regs(temp_c100, lux_c100):
+def update_regs(temp_c100, lux_c100, turb_c10):
     status = 0
     if temp_c100 is None:
         status |= 1
@@ -54,10 +62,14 @@ def update_regs(temp_c100, lux_c100):
     if lux_c100 is None:
         status |= 2
         lux_c100 = 0
+    if turb_c10 is None:
+        status |= 4
+        turb_c10 = 0
     regs[0] = temp_c100 & 0xFFFF
     regs[1] = (lux_c100 >> 16) & 0xFFFF
     regs[2] = lux_c100 & 0xFFFF
     regs[3] = status
+    regs[4] = min(turb_c10, 0xFFFF)
 
 
 def read_lux():
@@ -66,6 +78,25 @@ def read_lux():
         return int(raw * 5.76)  # raw * 0.0576 lux/count * 100
     except Exception:
         return None
+
+
+def read_turbidity():
+    """Turbidity in 0.1 NTU, or None if the sensor is not connected."""
+    if not TURB_CONNECTED:
+        return None
+    try:
+        uv = sum(turb_adc.read_uv() for _ in range(10)) / 10   # average out ADC noise
+    except Exception:
+        return None
+    v = uv / 1e6 * TURB_DIVIDER   # back to the sensor's own output voltage
+    # DFRobot calibration curve, valid between 2.5 V (about 3000 NTU) and 4.2 V (clear water)
+    if v >= 4.2:
+        ntu = 0
+    elif v <= 2.5:
+        ntu = 3000
+    else:
+        ntu = -1120.4 * v * v + 5742.3 * v - 4352.9
+    return int(round(max(ntu, 0) * 10))
 
 
 def reply_exception(func, code):
@@ -125,7 +156,7 @@ while True:
             except Exception:
                 conv_start = None
                 last_cycle = now
-                update_regs(None, read_lux())
+                update_regs(None, read_lux(), read_turbidity())
     elif time.ticks_diff(now, conv_start) >= 800:
         conv_start = None
         last_cycle = now
@@ -133,6 +164,6 @@ while True:
             t = int(round(ds.read_temp(roms[0]) * 100))
         except Exception:
             t = None
-        update_regs(t, read_lux())
+        update_regs(t, read_lux(), read_turbidity())
 
     time.sleep_ms(1)

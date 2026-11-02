@@ -1,17 +1,25 @@
 import socket, csv, json, os
-from datetime import datetime
+from datetime import datetime, timezone
 
 HOST = "0.0.0.0"      # listen on all network interfaces
 PORT = 5005           # must match LAPTOP_PORT in BRAIN_modbus.py
 CSV_FILE = "nemo_data.csv"
-FIELDS = ["date", "time", "hub", "temp_c", "lux", "gps_lat", "gps_lon"]  # GPS filled in later
+# No header row: prediction.py and web_server.py read the file with header=None.
+# date/time = GPS time (converted to laptop local time). Left empty when the Brain has no GPS fix.
+FIELDS = ["date", "time", "hub", "temp_c", "lux", "turbidity", "gps_lat", "gps_lon"]
 
-new_file = not os.path.exists(CSV_FILE)
 csv_out = open(CSV_FILE, "a", newline="")
 writer = csv.DictWriter(csv_out, fieldnames=FIELDS)
-if new_file:
-    writer.writeheader()
-    csv_out.flush()
+
+
+def gps_timestamp(rec):
+    """GPS UTC date/time from the Brain -> naive local datetime, or None if missing/invalid."""
+    try:
+        utc = datetime.strptime(rec["gps_date"] + " " + rec["gps_time"], "%Y-%m-%d %H:%M:%S")
+    except (KeyError, TypeError, ValueError):
+        return None
+    return utc.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+
 
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -33,15 +41,18 @@ while True:
                 except json.JSONDecodeError:
                     print("bad line skipped:", line)
                     continue
-                now = datetime.now()  # timestamp = time the laptop received the reading
+                stamp = gps_timestamp(rec)
+                if stamp is None:
+                    print("WARNING: no GPS fix, date/time left empty")
                 row = {
-                    "date": now.strftime("%Y-%m-%d"),
-                    "time": now.strftime("%H:%M:%S"),
+                    "date": stamp.strftime("%Y-%m-%d") if stamp else None,
+                    "time": stamp.strftime("%H:%M:%S") if stamp else None,
                     "hub": rec.get("hub"),
                     "temp_c": rec.get("temp_c"),
                     "lux": rec.get("lux"),
-                    "gps_lat": rec.get("gps_lat", ""),
-                    "gps_lon": rec.get("gps_lon", ""),
+                    "turbidity": rec.get("turbidity"),
+                    "gps_lat": rec.get("gps_lat"),
+                    "gps_lon": rec.get("gps_lon"),
                 }
                 writer.writerow(row)
                 csv_out.flush()
