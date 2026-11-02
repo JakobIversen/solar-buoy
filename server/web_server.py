@@ -24,9 +24,10 @@ def load_readings():
 
     try:
         df = pd.read_csv(DATA_FILE, header=None,
-                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_lat", "gps_lon"])
-    except pd.errors.EmptyDataError:
-        return pd.DataFrame(columns=columns)   # empty file: no data yet
+                         names=["date", "time", "hub", "temp", "light", "turbidity", "gps_lat", "gps_lon"],
+                         on_bad_lines="skip")
+    except (pd.errors.EmptyDataError, FileNotFoundError):
+        return pd.DataFrame(columns=columns)   # empty or missing file: no data yet
 
     # 1. Number columns to numbers (garbage text becomes NaN)
     for col in ["hub", "temp", "light", "turbidity", "gps_lat", "gps_lon"]:
