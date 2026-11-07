@@ -1,6 +1,6 @@
-from machine import UART
+from machine import UART, RTC
 from binascii import hexlify
-import time, json, struct, network, socket
+import time, json, struct, network, socket, os
 
 # ---------------- settings ----------------
 HUBS = [1, 2]                # Modbus slave addresses to poll. [1, 2] is both hubs
@@ -13,6 +13,10 @@ LAPTOP_IP = "10.225.158.195"   # fallback only: the laptop is normally found aut
 LAPTOP_PORT = 5005             # TCP data port; the discovery broadcast uses the same number over UDP
 DISCOVER_MSG = b"NEMO_DISCOVER"
 DISCOVER_REPLY = b"NEMO_LAPTOP"
+BACKLOG_DIR = "backlog"       # readings the laptop has not confirmed yet are kept here
+BACKLOG_FILE_MAX = 64 * 1024  # bytes per backlog file before a new one is started
+FLASH_RESERVE = 1024 * 1024   # always leave 1 MB free; when reached, new readings are dropped
+DRAIN_MAX_MS = 30000          # max time per cycle spent uploading the backlog (keeps the 60 s rhythm)
 GPS_TX_PIN = 17   # Brain TX -> GPS RX
 GPS_RX_PIN = 18   # Brain RX <- GPS TX
 
@@ -142,10 +146,73 @@ def read_gps(timeout_ms=2000):
     return NO_GPS
 
 
+# ---------------- clock ----------------
+rtc = RTC()
+
+
+def set_clock(date, tm):
+    """date 'YYYY-MM-DD', time 'HH:MM:SS' (UTC) -> Brain RTC."""
+    y, mo, d = [int(x) for x in date.split("-")]
+    h, mi, sec = [int(x) for x in tm.split(":")]
+    rtc.datetime((y, mo, d, 0, h, mi, sec, 0))
+
+
+def clock_now():
+    """(date, time) in UTC from the RTC, or (None, None) if it was never set since power-up."""
+    y, mo, d, _, h, mi, sec, _ = rtc.datetime()
+    if y < 2025:
+        return None, None
+    return "%04d-%02d-%02d" % (y, mo, d), "%02d:%02d:%02d" % (h, mi, sec)
+
+
+# ---------------- backlog on flash ----------------
+def _mkdir(path):
+    try:
+        os.mkdir(path)
+    except OSError:
+        pass  # exists
+
+
+def backlog_files():
+    _mkdir(BACKLOG_DIR)
+    return sorted(BACKLOG_DIR + "/" + f for f in os.listdir(BACKLOG_DIR))
+
+
+def flash_free():
+    st = os.statvfs("/")
+    return st[0] * st[3]
+
+
+def backlog_append(record):
+    """Store a reading on flash until the laptop confirms it. Returns False when flash is full."""
+    if flash_free() < FLASH_RESERVE:
+        print("BACKLOG FULL - reading dropped")
+        return False
+    files = backlog_files()
+    if files and os.stat(files[-1])[6] < BACKLOG_FILE_MAX:
+        path = files[-1]
+    else:
+        n = int(files[-1][-11:-6]) + 1 if files else 1   # backlog/b00001.jsonl -> 1
+        path = "%s/b%05d.jsonl" % (BACKLOG_DIR, n)
+    with open(path, "a") as f:
+        f.write(json.dumps(record) + "\n")
+    return True
+
+
+def backlog_count():
+    n = 0
+    for path in backlog_files():
+        with open(path) as f:
+            for _ in f:
+                n += 1
+    return n
+
+
 # ---------------- Wi-Fi / laptop link ----------------
 wlan = network.WLAN(network.STA_IF)
 sock = None
 laptop_ip = LAPTOP_IP   # updated by discover_laptop()
+ack_id = 0
 
 
 def wifi_connect(timeout_s=15):
@@ -162,15 +229,6 @@ def wifi_connect(timeout_s=15):
     return wlan.isconnected()
 
 
-def start_webrepl():
-    """WebREPL lets Thonny upload files over Wi-Fi (needs webrepl_cfg.py with PASS on the Brain)."""
-    try:
-        import webrepl
-        webrepl.start()
-    except Exception as e:
-        print("WebREPL not started:", e)
-
-
 def broadcast_addr():
     """Directed broadcast address of the current Wi-Fi subnet, e.g. 10.225.158.255."""
     ip, mask = wlan.ifconfig()[:2]
@@ -178,7 +236,8 @@ def broadcast_addr():
 
 
 def discover_laptop(tries=3, timeout_s=1):
-    """Broadcasts DISCOVER_MSG; laptop_server.py replies. Returns the laptop's IP or None."""
+    """Broadcasts DISCOVER_MSG; laptop_server.py replies 'NEMO_LAPTOP <UTC date> <UTC time>'.
+    Returns the laptop's IP or None. Sets the Brain clock from the laptop if GPS hasn't yet."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_BROADCAST", 0x20), 1)
@@ -190,7 +249,11 @@ def discover_laptop(tries=3, timeout_s=1):
                 data, addr = s.recvfrom(64)
             except OSError:
                 continue  # timeout, try again
-            if data.strip() == DISCOVER_REPLY:
+            parts = data.decode().split()
+            if parts and parts[0].encode() == DISCOVER_REPLY:
+                if len(parts) == 3 and clock_now()[0] is None:
+                    set_clock(parts[1], parts[2])
+                    print("Clock set from laptop:", parts[1], parts[2], "UTC")
                 return addr[0]
     except Exception as e:
         print("discovery failed:", e)
@@ -199,48 +262,144 @@ def discover_laptop(tries=3, timeout_s=1):
     return None
 
 
-def send_to_laptop(record):
-    global sock, laptop_ip
+def close_link():
+    global sock
     try:
-        if sock is None:
-            found = discover_laptop()
-            if found:
-                laptop_ip = found
-                print("Laptop found at", laptop_ip)
-            s = socket.socket()
-            s.settimeout(3)
-            s.connect((laptop_ip, LAPTOP_PORT))
-            sock = s
-        sock.send((json.dumps(record) + "\n").encode())
+        sock.close()
+    except Exception:
+        pass
+    sock = None
+
+
+def connect_laptop():
+    """Returns True when a TCP link to laptop_server.py is open."""
+    global sock, laptop_ip
+    if sock is not None:
+        return True
+    if not wlan.isconnected() and not wifi_connect(5):
+        return False
+    try:
+        found = discover_laptop()
+        if found:
+            laptop_ip = found
+            print("Laptop found at", laptop_ip)
+        s = socket.socket()
+        s.settimeout(5)
+        s.connect((laptop_ip, LAPTOP_PORT))
+        sock = s
         return True
     except Exception as e:
-        print("send failed:", e)
-        try:
-            sock.close()
-        except Exception:
-            pass
-        sock = None
+        print("laptop not reachable:", e)
+        close_link()
         return False
 
 
+def _sendall(data):
+    if hasattr(sock, "sendall"):
+        sock.sendall(data)
+    else:
+        sock.write(data)
+
+
+def confirm():
+    """Asks the laptop to confirm that everything sent so far is saved in nemo_data.csv."""
+    global ack_id
+    ack_id += 1
+    _sendall(('{"ack": %d}\n' % ack_id).encode())
+    reply = b""
+    while not reply.endswith(b"\n"):
+        chunk = sock.recv(64)
+        if not chunk:
+            raise OSError("laptop closed the connection")
+        reply += chunk
+    if reply.strip() != b"ACK %d" % ack_id:
+        raise OSError("bad confirmation: %s" % reply)
+
+
+def send_records(records):
+    """Sends readings and waits for the laptop's confirmation. True = saved on the laptop."""
+    if not connect_laptop():
+        return False
+    try:
+        _sendall("".join(json.dumps(r) + "\n" for r in records).encode())
+        confirm()
+        return True
+    except Exception as e:
+        print("send failed:", e)
+        close_link()
+        return False
+
+
+def drain_backlog():
+    """Uploads stored readings, oldest file first. A file is deleted only after the laptop confirms it.
+    The laptop skips readings it already has, so re-sending a file after a broken link is harmless."""
+    files = backlog_files()
+    if not files or not connect_laptop():
+        return
+    t0 = time.ticks_ms()
+    sent = 0
+    for path in files:
+        if time.ticks_diff(time.ticks_ms(), t0) > DRAIN_MAX_MS:
+            break
+        try:
+            last = b"\n"
+            with open(path, "rb") as f:
+                while True:
+                    chunk = f.read(2048)
+                    if not chunk:
+                        break
+                    _sendall(chunk)
+                    last = chunk[-1:]
+            if last != b"\n":
+                _sendall(b"\n")   # half-written last line (power loss): end it so it can't merge with the next
+            confirm()
+        except Exception as e:
+            print("backlog upload interrupted:", e)
+            close_link()
+            return
+        os.remove(path)
+        sent += 1
+    print("Backlog: uploaded %d file(s), %d left" % (sent, len(backlog_files())))
+
+
 # ---------------- main loop ----------------
-wifi_connect()      # always on, so WebREPL is reachable even with SEND_TO_LAPTOP = False
-start_webrepl()
+wifi_connect()   # boot.py normally did this already (and started WebREPL)
+_mkdir(BACKLOG_DIR)
+print("Backlog on flash: %d readings, %d kB flash free" % (backlog_count(), flash_free() // 1024))
 
 while True:
-    gps = read_gps()                 
-    print("GPS:", gps)
-    for hub in HUBS:
-        regs, status = read_input_registers(hub, 0, 5)
-        if regs is None:
-            print("HUB%d ERROR: %s" % (hub, status))
-            continue
-        temp, lux, turb = decode(regs)
-        print("HUB%d temp_C: %s lux: %s turbidity_NTU: %s" % (hub, temp, lux, turb))
-        if SEND_TO_LAPTOP:
-            if not wlan.isconnected():
-                wifi_connect(5)
+    try:
+        gps = read_gps()
+        if gps["gps_date"]:
+            set_clock(gps["gps_date"], gps["gps_time"])   # keep the clock right while GPS works
+        else:
+            if clock_now()[0] is None and SEND_TO_LAPTOP and wlan.isconnected():
+                discover_laptop()                         # no GPS, no clock: get the time from the laptop
+            gps["gps_date"], gps["gps_time"] = clock_now()  # no fix: use the Brain clock (or None)
+        print("GPS:", gps)
+
+        records = []
+        for hub in HUBS:
+            for attempt in range(3):                      # a hub busy reading its sensors can miss a request
+                regs, status = read_input_registers(hub, 0, 5)
+                if regs is not None:
+                    break
+                time.sleep_ms(150)
+            if regs is None:
+                print("HUB%d ERROR: %s" % (hub, status))
+                continue
+            temp, lux, turb = decode(regs)
+            print("HUB%d temp_C: %s lux: %s turbidity_NTU: %s" % (hub, temp, lux, turb))
             record = {"hub": hub, "temp_c": temp, "lux": lux, "turbidity": turb}
             record.update(gps)
-            send_to_laptop(record)
+            records.append(record)
+
+        if SEND_TO_LAPTOP:
+            drain_backlog()                             # old readings first, keeps the order
+            if records and (backlog_files() or not send_records(records)):
+                for r in records:                       # laptop not reachable: keep them on flash
+                    backlog_append(r)
+                print("Stored on Brain - backlog files:", len(backlog_files()))
+    except Exception as e:
+        print("cycle error:", e)   # one bad cycle must never stop the logger
     time.sleep(POLL_INTERVAL_S)
