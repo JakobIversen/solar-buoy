@@ -5,6 +5,7 @@ __pycache__/
 
 # Wi-Fi credentials (stay on the Brain only)
 firmware/secrets.py
+firmware/webrepl_cfg.py
 
 # C extensions
 *.so

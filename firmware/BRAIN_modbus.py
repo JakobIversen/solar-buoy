@@ -9,8 +9,10 @@ SEND_TO_LAPTOP = True     # False = (Modbus only, USB terminal). True = Active
 
 # secrets.py  (on the Brain only, NOT in git)
 from secrets import WIFI_SSID, WIFI_PASSWORD
-LAPTOP_IP = "10.179.137.195"   # laptop's IPv4 address on the same network (ipconfig)
-LAPTOP_PORT = 5005
+LAPTOP_IP = "10.225.158.195"   # fallback only: the laptop is normally found automatically (UDP broadcast)
+LAPTOP_PORT = 5005             # TCP data port; the discovery broadcast uses the same number over UDP
+DISCOVER_MSG = b"NEMO_DISCOVER"
+DISCOVER_REPLY = b"NEMO_LAPTOP"
 GPS_TX_PIN = 17   # Brain TX -> GPS RX
 GPS_RX_PIN = 18   # Brain RX <- GPS TX
 
@@ -143,6 +145,7 @@ def read_gps(timeout_ms=2000):
 # ---------------- Wi-Fi / laptop link ----------------
 wlan = network.WLAN(network.STA_IF)
 sock = None
+laptop_ip = LAPTOP_IP   # updated by discover_laptop()
 
 
 def wifi_connect(timeout_s=15):
@@ -159,13 +162,54 @@ def wifi_connect(timeout_s=15):
     return wlan.isconnected()
 
 
+def start_webrepl():
+    """WebREPL lets Thonny upload files over Wi-Fi (needs webrepl_cfg.py with PASS on the Brain)."""
+    try:
+        import webrepl
+        webrepl.start()
+    except Exception as e:
+        print("WebREPL not started:", e)
+
+
+def broadcast_addr():
+    """Directed broadcast address of the current Wi-Fi subnet, e.g. 10.225.158.255."""
+    ip, mask = wlan.ifconfig()[:2]
+    return ".".join(str(int(i) | (~int(m) & 0xFF)) for i, m in zip(ip.split("."), mask.split(".")))
+
+
+def discover_laptop(tries=3, timeout_s=1):
+    """Broadcasts DISCOVER_MSG; laptop_server.py replies. Returns the laptop's IP or None."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_BROADCAST", 0x20), 1)
+        s.settimeout(timeout_s)
+        target = (broadcast_addr(), LAPTOP_PORT)
+        for _ in range(tries):
+            s.sendto(DISCOVER_MSG, target)
+            try:
+                data, addr = s.recvfrom(64)
+            except OSError:
+                continue  # timeout, try again
+            if data.strip() == DISCOVER_REPLY:
+                return addr[0]
+    except Exception as e:
+        print("discovery failed:", e)
+    finally:
+        s.close()
+    return None
+
+
 def send_to_laptop(record):
-    global sock
+    global sock, laptop_ip
     try:
         if sock is None:
+            found = discover_laptop()
+            if found:
+                laptop_ip = found
+                print("Laptop found at", laptop_ip)
             s = socket.socket()
             s.settimeout(3)
-            s.connect((LAPTOP_IP, LAPTOP_PORT))
+            s.connect((laptop_ip, LAPTOP_PORT))
             sock = s
         sock.send((json.dumps(record) + "\n").encode())
         return True
@@ -180,8 +224,8 @@ def send_to_laptop(record):
 
 
 # ---------------- main loop ----------------
-if SEND_TO_LAPTOP:
-    wifi_connect()
+wifi_connect()      # always on, so WebREPL is reachable even with SEND_TO_LAPTOP = False
+start_webrepl()
 
 while True:
     gps = read_gps()                 
