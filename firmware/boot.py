@@ -2,6 +2,12 @@
 # Wi-Fi + WebREPL are started here (not in main.py) so the Brain stays reachable over Wi-Fi
 # even if main.py crashes or has an error - the buoy never has to be opened to fix it.
 try:
+    import network
+    network.hostname("nemo")   # shows as "nemo" in the phone's hotspot device list, and as nemo.local
+except Exception as e:
+    print("boot: hostname not set:", e)
+
+try:
     import network, time
     from secrets import WIFI_SSID, WIFI_PASSWORD
     wlan = network.WLAN(network.STA_IF)

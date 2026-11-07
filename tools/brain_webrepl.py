@@ -3,10 +3,12 @@
     python tools/brain_webrepl.py [--host IP] [--password PW] put <local> [<remote>]
     python tools/brain_webrepl.py [--host IP] [--password PW] exec "<python code>"
     python tools/brain_webrepl.py [--host IP] [--password PW] reset
+    python tools/brain_webrepl.py [--host IP] [--password PW] monitor [seconds]
 
 put   : uploads a file while the Brain keeps logging (takes effect after reset).
 exec  : stops main.py (Ctrl-C), runs the code, prints the output. Logging stays stopped until reset.
 reset : machine.reset() - Brain reboots and runs main.py again.
+monitor [seconds] : shows what the Brain prints, without stopping it (default 75 s).
 """
 import argparse, base64, os, socket, struct, sys, time
 
@@ -119,7 +121,7 @@ if __name__ == "__main__":
     ap.add_argument("--host", default=DEFAULT_HOST)
     ap.add_argument("--password", default=default_password(),
                     help="default: PASS from firmware/webrepl_cfg.py")
-    ap.add_argument("cmd", choices=["put", "exec", "reset"])
+    ap.add_argument("cmd", choices=["put", "exec", "reset", "monitor"])
     ap.add_argument("args", nargs="*")
     a = ap.parse_args()
     if not a.password:
@@ -129,6 +131,15 @@ if __name__ == "__main__":
         put(ws, a.args[0], a.args[1] if len(a.args) > 1 else os.path.basename(a.args[0]))
     elif a.cmd == "exec":
         run(ws, a.args[0])
+    elif a.cmd == "monitor":
+        # Shows what the Brain prints (main.py keeps running). Optional arg: seconds, default 75.
+        end = time.time() + (float(a.args[0]) if a.args else 75)
+        ws.s.settimeout(1)
+        while time.time() < end:
+            try:
+                print(ws.recv().decode(errors="replace"), end="", flush=True)
+            except socket.timeout:
+                pass
     else:
         ws.send("\x03\x03")
         time.sleep(0.3)

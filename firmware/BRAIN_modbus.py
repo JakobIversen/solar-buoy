@@ -1,6 +1,6 @@
 from machine import UART, RTC
 from binascii import hexlify
-import time, json, struct, network, socket, os
+import time, json, struct, network, socket, os, select
 
 # ---------------- settings ----------------
 HUBS = [1, 2]                # Modbus slave addresses to poll. [1, 2] is both hubs
@@ -17,6 +17,9 @@ BACKLOG_DIR = "backlog"       # readings the laptop has not confirmed yet are ke
 BACKLOG_FILE_MAX = 64 * 1024  # bytes per backlog file before a new one is started
 FLASH_RESERVE = 1024 * 1024   # always leave 1 MB free; when reached, new readings are dropped
 DRAIN_MAX_MS = 30000          # max time per cycle spent uploading the backlog (keeps the 60 s rhythm)
+STATE_FILE = "state.json"     # in water / on land, survives a restart
+SETTLE_MIN = 5                # minutes after "in water" before readings count as water data
+WEB_PORT = 80                 # phone page with the IN WATER / OUT OF WATER buttons
 GPS_TX_PIN = 17   # Brain TX -> GPS RX
 GPS_RX_PIN = 18   # Brain RX <- GPS TX
 
@@ -314,6 +317,8 @@ def confirm():
         reply += chunk
     if reply.strip() != b"ACK %d" % ack_id:
         raise OSError("bad confirmation: %s" % reply)
+    global last_confirm
+    last_confirm = time.ticks_ms()
 
 
 def send_records(records):
@@ -362,10 +367,226 @@ def drain_backlog():
     print("Backlog: uploaded %d file(s), %d left" % (sent, len(backlog_files())))
 
 
+# ---------------- deployment status (in water / on land) ----------------
+# Set with the buttons on the phone page. Every reading is tagged with a status:
+#   "land"     - not marked as in the water
+#   "settling" - marked in the water less than SETTLE_MIN minutes ago (sensors still adjusting)
+#   "water"    - in the water and settled -> the laptop puts these in nemo_data.csv
+# The status is saved on flash, so a restart at sea keeps it "in water".
+
+
+def load_state():
+    try:
+        with open(STATE_FILE) as f:
+            s = json.load(f)
+        return {"in_water": bool(s.get("in_water")), "since": s.get("since")}
+    except Exception:
+        return {"in_water": False, "since": None}
+
+
+state = load_state()
+mark_ticks = None          # when "in water" was pressed since this boot (for the settle time)
+last_gps = dict(NO_GPS)    # newest GPS reading (for the marks and the phone page)
+last_readings = {}         # hub -> newest record (phone page)
+last_confirm = None        # ticks of the last laptop confirmation (phone page)
+
+
+def save_state():
+    with open(STATE_FILE + ".tmp", "w") as f:
+        json.dump(state, f)
+    os.rename(STATE_FILE + ".tmp", STATE_FILE)   # atomic on LittleFS: a power cut can't leave half a file
+
+
+def deploy_status():
+    global mark_ticks
+    if not state["in_water"]:
+        return "land"
+    if mark_ticks is not None:
+        if time.ticks_diff(time.ticks_ms(), mark_ticks) < SETTLE_MIN * 60000:
+            return "settling"
+        mark_ticks = None   # settled; stop timing (ticks wrap after ~6 days)
+    return "water"          # also after a restart at sea: it has been in the water for a while
+
+
+def set_in_water(flag):
+    """Button press on the phone page. Saves the status and logs a mark for deployments.csv."""
+    global mark_ticks
+    if state["in_water"] == flag:
+        return
+    d, t = clock_now()
+    state["in_water"] = flag
+    state["since"] = "%sT%sZ" % (d, t) if d else None
+    save_state()
+    mark_ticks = time.ticks_ms() if flag else None
+    mark = {"mark": "in_water" if flag else "out_of_water", "gps_date": d, "gps_time": t,
+            "gps_lat": last_gps.get("gps_lat"), "gps_lon": last_gps.get("gps_lon")}
+    backlog_append(mark)   # goes to the laptop with the next upload, like the readings
+    print("MARK:", mark)
+
+
+# ---------------- phone page (http://<Brain IP>/ or http://nemo.local/) ----------------
+web = None
+poller = select.poll()
+
+
+def web_start():
+    global web, web443
+    try:
+        s = socket.socket()
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("0.0.0.0", WEB_PORT))
+        s.listen(2)
+        poller.register(s, select.POLLIN)
+        web = s
+        print("Phone page: http://%s/  (or http://nemo.local/)" % wlan.ifconfig()[0])
+    except Exception as e:
+        print("phone page not started:", e)
+    try:   # diagnostics: log browsers that try https (port 443), which the Brain can't serve
+        t = socket.socket()
+        t.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        t.bind(("0.0.0.0", 443))
+        t.listen(2)
+        poller.register(t, select.POLLIN)
+        web443 = t
+    except Exception as e:
+        print("https logger not started:", e)
+
+
+web443 = None
+
+
+def _fmt(v, unit):
+    return "-" if v is None else "%s %s" % (v, unit)
+
+
+def _utc(d, t):
+    """UTC date/time -> element the phone shows in its own local time."""
+    if not d:
+        return "<i>unknown</i>"
+    return '<span class=t data-utc="%sT%sZ">%s %s UTC</span>' % (d, t, d, t)
+
+
+def page():
+    st = deploy_status()
+    if st == "land":
+        box = ("#7a5a12", "ON LAND", "Readings are kept, but not used as water data.")
+        btn = ('<form method=post action=/in onsubmit="return confirm(\'Buoy is in the water now?\')">'
+               '<button class=w>IN WATER</button></form>')
+    else:
+        if st == "settling":
+            left = SETTLE_MIN - time.ticks_diff(time.ticks_ms(), mark_ticks) // 60000
+            box = ("#c77800", "SETTLING", "Sensors adjusting, about %d min left." % max(left, 1))
+        else:
+            box = ("#0a6ebd", "IN WATER", "Readings go to nemo_data.csv.")
+        btn = ('<form method=post action=/out onsubmit="return confirm(\'Taking the buoy out of the water?\')">'
+               '<button class=l>OUT OF WATER</button></form>')
+    since = state["since"]
+    since_html = ' since <span class=t data-utc="%s">%s</span>' % (since, since) if since else ""
+
+    rows = ""
+    for hub in HUBS:
+        r = last_readings.get(hub)
+        if r:
+            rows += "<tr><td>Hub %d</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+                hub, _fmt(r["temp_c"], "&deg;C"), _fmt(r["lux"], "lux"), _fmt(r["turbidity"], "NTU"))
+        else:
+            rows += "<tr><td>Hub %d</td><td colspan=3><b>no answer</b></td></tr>" % hub
+
+    gps_ok = last_gps.get("gps_lat") is not None
+    stored = sum(os.stat(p)[6] for p in backlog_files())
+    if last_confirm is None:
+        link = "not connected"
+    else:
+        link = "last upload %d min ago" % (time.ticks_diff(time.ticks_ms(), last_confirm) // 60000)
+
+    return "".join((
+        "<!doctype html><html><head><meta charset=utf-8>",
+        "<meta name=viewport content='width=device-width,initial-scale=1'>",
+        "<meta http-equiv=refresh content=30><title>NEMO buoy</title><style>",
+        "body{font-family:sans-serif;margin:16px;background:#f4f6f8;color:#111}",
+        ".s{padding:14px;border-radius:10px;color:#fff;background:", box[0], "}",
+        ".s b{font-size:1.8em;display:block}",
+        "button{width:100%;font-size:1.4em;padding:20px;margin:14px 0;border:0;border-radius:10px;color:#fff}",
+        ".w{background:#0a6ebd}.l{background:#7a5a12}",
+        "table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px}",
+        "td{padding:8px;border-bottom:1px solid #e3e6ea}small{color:#555}",
+        "</style></head><body>",
+        "<div class=s><b>", box[1], "</b>", box[2], since_html, "</div>",
+        btn,
+        "<table>", rows,
+        "<tr><td>GPS</td><td colspan=3>", "fix" if gps_ok else "<b>no fix</b>", " &middot; ",
+        _utc(last_gps.get("gps_date"), last_gps.get("gps_time")), "</td></tr>",
+        "<tr><td>Laptop</td><td colspan=3>", link, "</td></tr>",
+        "<tr><td>On Brain</td><td colspan=3>%d kB waiting &middot; %d MB free</td></tr>" % (
+            stored // 1024, flash_free() // 1048576),
+        "</table><p><small>Page refreshes every 30 s.</small></p>",
+        "<script>document.querySelectorAll('.t').forEach(function(e){",
+        "var d=new Date(e.dataset.utc);if(!isNaN(d))e.textContent=d.toLocaleString();});</script>",
+        "</body></html>"))
+
+
+def _send_to(conn, data):
+    if hasattr(conn, "sendall"):
+        conn.sendall(data)
+    else:
+        conn.write(data)
+
+
+def web_serve(listener):
+    conn, addr = listener.accept()
+    if listener is web443:
+        print("phone page: https attempt from", addr[0], "- use http://")
+        conn.close()
+        return
+    print("phone page: connection from", addr[0])
+    try:
+        conn.settimeout(3)
+        req = b""
+        while b"\r\n\r\n" not in req and len(req) < 4096:
+            chunk = conn.recv(512)
+            if not chunk:
+                break
+            req += chunk
+        first = req.split(b"\r\n", 1)[0].split()
+        method, path = (first[0], first[1]) if len(first) >= 2 else (b"GET", b"/")
+        print("phone page:", addr[0], method.decode(), path.decode())
+        if method == b"POST" and path in (b"/in", b"/out"):
+            set_in_water(path == b"/in")
+            _send_to(conn, b"HTTP/1.0 303 See Other\r\nLocation: /\r\nContent-Length: 0\r\n\r\n")
+        elif path == b"/":
+            body = page().encode()
+            _send_to(conn, b"HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+                           b"Cache-Control: no-store\r\nContent-Length: %d\r\n\r\n" % len(body))
+            _send_to(conn, body)
+        else:
+            _send_to(conn, b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+    finally:
+        conn.close()
+
+
+def wait(ms):
+    """Waits until the next measurement while answering the phone page."""
+    end = time.ticks_add(time.ticks_ms(), ms)
+    while True:
+        left = time.ticks_diff(end, time.ticks_ms())
+        if left <= 0:
+            return
+        if web is None:
+            time.sleep_ms(min(left, 1000))
+            continue
+        for ev in poller.poll(min(left, 1000)):
+            try:
+                web_serve(ev[0])
+            except Exception as e:
+                print("phone page error:", e)
+
+
 # ---------------- main loop ----------------
 wifi_connect()   # boot.py normally did this already (and started WebREPL)
 _mkdir(BACKLOG_DIR)
+web_start()
 print("Backlog on flash: %d readings, %d kB flash free" % (backlog_count(), flash_free() // 1024))
+print("Status:", deploy_status(), state)
 
 while True:
     try:
@@ -377,29 +598,33 @@ while True:
                 discover_laptop()                         # no GPS, no clock: get the time from the laptop
             gps["gps_date"], gps["gps_time"] = clock_now()  # no fix: use the Brain clock (or None)
         print("GPS:", gps)
+        last_gps = gps
+        status_now = deploy_status()
 
         records = []
         for hub in HUBS:
             for attempt in range(3):                      # a hub busy reading its sensors can miss a request
-                regs, status = read_input_registers(hub, 0, 5)
+                regs, err = read_input_registers(hub, 0, 5)
                 if regs is not None:
                     break
                 time.sleep_ms(150)
             if regs is None:
-                print("HUB%d ERROR: %s" % (hub, status))
+                print("HUB%d ERROR: %s" % (hub, err))
+                last_readings.pop(hub, None)
                 continue
             temp, lux, turb = decode(regs)
-            print("HUB%d temp_C: %s lux: %s turbidity_NTU: %s" % (hub, temp, lux, turb))
-            record = {"hub": hub, "temp_c": temp, "lux": lux, "turbidity": turb}
+            print("HUB%d temp_C: %s lux: %s turbidity_NTU: %s [%s]" % (hub, temp, lux, turb, status_now))
+            record = {"hub": hub, "temp_c": temp, "lux": lux, "turbidity": turb, "status": status_now}
             record.update(gps)
             records.append(record)
+            last_readings[hub] = record
 
         if SEND_TO_LAPTOP:
-            drain_backlog()                             # old readings first, keeps the order
+            drain_backlog()                             # old readings (and marks) first, keeps the order
             if records and (backlog_files() or not send_records(records)):
                 for r in records:                       # laptop not reachable: keep them on flash
                     backlog_append(r)
                 print("Stored on Brain - backlog files:", len(backlog_files()))
     except Exception as e:
         print("cycle error:", e)   # one bad cycle must never stop the logger
-    time.sleep(POLL_INTERVAL_S)
+    wait(POLL_INTERVAL_S * 1000)
