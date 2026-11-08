@@ -93,7 +93,7 @@ def predict_all(df=None):
     for depth in DEPTHS:
         for sensor in SENSOR_COLUMNS:
             elapsed, values = get_recent_window(session_df, sensor, depth)
-            lower_bound = 0 if sensor in ("lux", "turbidity") else None
+            lower_bound = 0 if sensor in ("light", "turbidity") else None   # light/turbidity can't be negative; temperature can
             predictions[depth][sensor] = fit_and_predict(elapsed, values, lower_bound=lower_bound)
             #predictions[depth][sensor] = fit_and_predict(elapsed, values) 
 
