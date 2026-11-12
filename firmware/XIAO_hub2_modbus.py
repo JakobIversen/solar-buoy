@@ -1,4 +1,4 @@
-from machine import Pin, I2C, UART, ADC
+from machine import Pin, I2C, UART, ADC, deepsleep
 from binascii import hexlify
 import onewire, ds18x20, struct, time
 
@@ -11,6 +11,12 @@ HUB_ADDR = 2
 #   3: status bits: bit0 = temperature invalid, bit1 = lux invalid, bit2 = turbidity invalid
 #   4: turbidity in 0.1 NTU, unsigned 16-bit
 NUM_REGS = 5
+
+# Holding register (function 0x06): the Brain's low-battery command.
+#   SLEEP_REG = N (1..SLEEP_MAX_MIN) -> the hub answers (copy of the request) and deep-sleeps N minutes,
+#   then wakes up by itself and runs normally again.
+SLEEP_REG = 100
+SLEEP_MAX_MIN = 120
 
 # DFRobot SEN0189 turbidity sensor (analog, 0-4.5 V at 5 V supply).
 # Its output is above 3.3 V, so it must go through a voltage divider into the ADC pin.
@@ -107,6 +113,24 @@ def reply_exception(func, code):
     uart.write(with_crc(bytes([HUB_ADDR, func | 0x80, code])))
 
 
+def handle_sleep(buf):
+    """Function 0x06 on SLEEP_REG: battery critical, the Brain asks this hub to sleep."""
+    if len(buf) != 8:
+        return
+    reg = (buf[2] << 8) | buf[3]
+    minutes = (buf[4] << 8) | buf[5]
+    if reg != SLEEP_REG:
+        reply_exception(0x06, 0x02)  # illegal data address
+        return
+    if not 1 <= minutes <= SLEEP_MAX_MIN:
+        reply_exception(0x06, 0x03)  # illegal data value
+        return
+    uart.write(buf)        # Modbus reply to 0x06 = copy of the request
+    time.sleep_ms(30)      # let the reply leave the UART before sleeping
+    print("Low battery: deep sleep for", minutes, "min")
+    deepsleep(minutes * 60000)
+
+
 def handle_frame(buf):
     if len(buf) < 4:
         return
@@ -115,6 +139,9 @@ def handle_frame(buf):
     if buf[0] != HUB_ADDR:
         return  # meant for another slave
     func = buf[1]
+    if func == 0x06:
+        handle_sleep(buf)
+        return
     if func != 0x04:
         reply_exception(func, 0x01)  # illegal function
         return
