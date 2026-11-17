@@ -62,7 +62,7 @@ LED_STROBE_PAUSE_MS = 1000
 
 # Battery: 1S LiPo pack through a 100k/100k divider into GPIO4
 BATT_PIN = 4                  # None = no battery measurement
-BATT_RATIO = 2.115            # battery volts / GPIO4 volts. Calibrate: multimeter battery V / GPIO4 V
+BATT_RATIO = 2.060            # battery volts / GPIO4 volts. Calibrate: multimeter battery V / GPIO4 V
 BATT_LOW_V = 3.50
 BATT_CRITICAL_V = 3.30        # 3 cycles in a row below this: hubs, GPS, LEDs, Wi-Fi off, Brain in deep sleep
 BATT_RESUME_V = 3.60          # after a low-battery sleep, work again only from this voltage
@@ -1249,8 +1249,20 @@ print("Status:", deploy_status(), state)
 log_error("Brain started (%s)" % BOOT_REASON)
 led.start()
 
+def keep_wifi():
+    """Reconnects Wi-Fi if it dropped (hotspot off or out of range), so WebREPL and the phone page
+    come back by themselves. WebREPL (started in boot.py) listens on every address, so it works again
+    as soon as Wi-Fi is back - even with a new IP."""
+    try:
+        if not wlan.isconnected():
+            wifi_connect(5)
+    except Exception as e:
+        print("Wi-Fi reconnect failed:", e)
+
+
 try:
     while True:
+        keep_wifi()
         try:
             run_cycle()
         except Exception as e:

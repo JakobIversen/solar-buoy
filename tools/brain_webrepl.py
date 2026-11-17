@@ -9,10 +9,28 @@ put   : uploads a file while the Brain keeps logging (takes effect after reset).
 exec  : stops main.py (Ctrl-C), runs the code, prints the output. Logging stays stopped until reset.
 reset : machine.reset() - Brain reboots and runs main.py again.
 monitor [seconds] : shows what the Brain prints, without stopping it (default 75 s).
+
+Without --host the Brain is found by name (nemo.local), so a new hotspot / new IP needs no change.
+If the name lookup fails, the last IP that worked is tried (saved in tools/.brain_last_ip).
 """
 import argparse, base64, os, socket, struct, sys, time
 
-DEFAULT_HOST = "10.225.158.250"
+DEFAULT_HOST = "nemo.local"   # boot.py sets the hostname "nemo"
+LAST_IP_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".brain_last_ip")
+
+
+def candidate_hosts(host):
+    """--host given: only that. Otherwise nemo.local first, then the last IP that worked."""
+    if host:
+        return [host]
+    hosts = [DEFAULT_HOST]
+    try:
+        last = open(LAST_IP_FILE).read().strip()
+        if last:
+            hosts.append(last)
+    except OSError:
+        pass
+    return hosts
 
 
 def default_password():
@@ -82,8 +100,30 @@ class WebSocket:
         return buf.decode(errors="replace")
 
 
+def connect(host):
+    """Tries each candidate address; remembers the IP that worked for next time."""
+    errors = []
+    for h in candidate_hosts(host):
+        try:
+            ip = socket.gethostbyname(h)
+            ws = WebSocket(ip)
+        except OSError as e:
+            errors.append(f"{h}: {e}")
+            continue
+        try:
+            with open(LAST_IP_FILE, "w") as f:
+                f.write(ip)
+        except OSError:
+            pass
+        print(f"Brain at {ip}", file=sys.stderr)
+        return ws
+    sys.exit("Brain not reachable:\n  " + "\n  ".join(errors) +
+             "\nIs the hotspot on and the laptop on it? The phone's hotspot list shows 'nemo' and its IP;"
+             "\nthen use --host <IP>.")
+
+
 def login(host, password):
-    ws = WebSocket(host)
+    ws = connect(host)
     ws.read_until(b"Password:")
     ws.send(password + "\r\n")
     out = ws.read_until(b"\n")
@@ -118,7 +158,7 @@ def run(ws, code):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", default=DEFAULT_HOST)
+    ap.add_argument("--host", default=None, help="default: nemo.local, then the last IP that worked")
     ap.add_argument("--password", default=default_password(),
                     help="default: PASS from firmware/webrepl_cfg.py")
     ap.add_argument("cmd", choices=["put", "exec", "reset", "monitor"])
