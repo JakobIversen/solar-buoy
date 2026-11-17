@@ -5,9 +5,7 @@ from datetime import datetime, timezone
 HOST = "0.0.0.0"      # listen on all network interfaces
 PORT = 5005           # must match LAPTOP_PORT in BRAIN_modbus.py
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-CSV_FILE = DATA_DIR / "nemo_data.csv"       # readings in the water (after settling) - used by the analysis
-LAND_FILE = DATA_DIR / "nemo_land.csv"      # readings on land / still settling - kept, not used by the analysis
-MARKS_FILE = DATA_DIR / "deployments.csv"   # IN WATER / OUT OF WATER button presses (date, time, event, lat, lon)
+CSV_FILE = DATA_DIR / "nemo_data.csv"       # readings in the water (after settling) - the only data that is saved
 # No header rows: prediction.py and web_server.py read nemo_data.csv with header=None.
 # Columns: date, time, hub, temp_c, lux, turbidity, gps_lat, gps_lon.
 # date/time = GPS time (or the Brain clock) converted to laptop local time; empty if the Brain had no time at all.
@@ -111,10 +109,7 @@ class CsvLog:
 
 
 water = CsvLog(CSV_FILE, (0, 1, 2))
-land = CsvLog(LAND_FILE, (0, 1, 2))
-marks = CsvLog(MARKS_FILE, (0, 1, 2))
-logs = (water, land, marks)
-csv_lock = threading.Lock()   # one connection at a time writes to the files
+csv_lock = threading.Lock()   # one connection at a time writes to the file
 
 
 def local_time(rec):
@@ -132,22 +127,18 @@ def text(v):
 
 
 def save(rec):
-    """Stores one message from the Brain. Returns (file, row) if written, (file, None) if already there."""
+    """Stores one reading from the Brain. Returns the row if written, None if skipped or already there.
+    Only settled water readings are saved; button marks and land/settling readings (sent by older
+    firmware, or still in the Brain's backlog) are ignored. No status = older firmware = water data."""
+    if "mark" in rec or rec.get("status", "water") != "water":
+        return None
     date, tm = local_time(rec)
-    if "mark" in rec:
-        row = [date, tm, rec["mark"], text(rec.get("gps_lat")), text(rec.get("gps_lon"))]
-        log = marks
-    else:
-        row = [date, tm, text(rec.get("hub")), text(rec.get("temp_c")), text(rec.get("lux")),
-               text(rec.get("turbidity")), text(rec.get("gps_lat")), text(rec.get("gps_lon"))]
-        # older firmware sends no status: treat as water data, like before
-        log = water if rec.get("status", "water") == "water" else land
-        if date and (land.key(row) in water.keys or land.key(row) in land.keys):
-            return log, None   # the Brain re-sent a reading the laptop already has
-    if date and log.key(row) in log.keys:
-        return log, None
-    log.write(row)             # rows without a time can't be compared, so they are always written
-    return log, row
+    row = [date, tm, text(rec.get("hub")), text(rec.get("temp_c")), text(rec.get("lux")),
+           text(rec.get("turbidity")), text(rec.get("gps_lat")), text(rec.get("gps_lon"))]
+    if date and water.key(row) in water.keys:
+        return None            # the Brain re-sent a reading the laptop already has
+    water.write(row)           # rows without a time can't be compared, so they are always written
+    return row
 
 
 def handle(conn, addr):
@@ -171,11 +162,10 @@ def handle(conn, addr):
                 if "ack" in rec:
                     # Brain asks: is everything so far saved? Flush to disk, then confirm so it can delete its copy.
                     with csv_lock:
-                        for log in logs:
-                            log.flush()
+                        water.flush()
                     conn.sendall(b"ACK %d\n" % rec["ack"])
                     if new + dup > 2:  # more than one live cycle (one reading per hub) = backlog upload
-                        print(f"Backlog from Brain: {new} new rows saved, {dup} were already saved")
+                        print(f"Backlog from Brain: {new} new rows saved, {dup} skipped (already saved, or not settled water data)")
                     else:
                         for msg in shown:
                             print(msg)
@@ -185,20 +175,16 @@ def handle(conn, addr):
                     continue
                 with csv_lock:
                     if not checked:
-                        for log in logs:
-                            log.check()
+                        water.check()
                         checked = True
-                    log, row = save(rec)
+                    row = save(rec)
                 if row is None:
                     dup += 1
                     continue
-                if log is marks:
-                    print(f"*** {row[2].replace('_', ' ').upper()} at {row[0]} {row[1]} ({row[3]}, {row[4]}) ***")
-                else:
-                    new += 1
-                    shown.append(f"{row[0]} {row[1]}  hub {row[2]}  {row[3]} C  {row[4]} lux  {row[5]} NTU  -> {log.path.name}")
-                    if not row[0]:
-                        print("WARNING: reading without time (no GPS fix and Brain clock not set)")
+                new += 1
+                shown.append(f"{row[0]} {row[1]}  hub {row[2]}  {row[3]} C  {row[4]} lux  {row[5]} NTU  -> {CSV_FILE.name}")
+                if not row[0]:
+                    print("WARNING: reading without time (no GPS fix and Brain clock not set)")
         except (ConnectionError, OSError) as e:
             print("connection error:", e)
     print("Brain connection from", addr[0], "closed")
@@ -206,7 +192,7 @@ def handle(conn, addr):
 
 server.listen(5)
 print(f"Listening on port {PORT}. Water data -> {CSV_FILE}")
-print(f"  {len(water.keys)} water readings, {len(land.keys)} land readings, {len(marks.keys)} marks saved so far")
+print(f"  {len(water.keys)} water readings saved so far")
 
 while True:
     conn, addr = server.accept()
