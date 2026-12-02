@@ -23,8 +23,8 @@ STATS_SAVE_EVERY = 10         # cycles between saves of stats.json (limits flash
 ERROR_LOG_SIZE = 10           # errors/events kept for the phone page
 SETTLE_MIN = 5                # minutes after "in water" before readings count as water data
 WEB_PORT = 80                 # phone page with the IN WATER / OUT OF WATER buttons
-GPS_TX_PIN = 17   # Brain TX -> GPS RX
-GPS_RX_PIN = 18   # Brain RX <- GPS TX
+GPS_TX_PIN = 17               # Brain TX -> GPS RX
+GPS_RX_PIN = 18               # Brain RX <- GPS TX
 GPS_FAIL_CYCLES = 10          # cycles in a row without a good fix before the GPS counts as failed (1x red)
 GPS_MIN_SATS = 4              # fewer satellites than this = weak signal
 GPS_MAX_HDOP = 5.0            # HDOP (position accuracy, lower is better) above this = weak signal
@@ -75,7 +75,7 @@ LOWBATT_FLAG = b"LOWBATT"     # kept in RTC memory during a low-battery sleep (b
 # Water sensor (ELEGOO water level sensor on the floor of the buoy)
 WATER_SIG_PIN = 5             # sensor S -> ADC
 WATER_PWR_PIN = 7             # sensor + : powered only while reading, so the traces don't corrode
-WATER_ALARM_V = 0.10          # reading at or above this = wet. Measured 2026-12-02: dry 0.00 V, wet ~0.25 V
+WATER_ALARM_V = 0.8           # reading at or above this = wet (hw_test.py shows the dry and wet values)
 WATER_CHECK_S = 10            # seconds between checks; 2 wet readings in a row = alarm
 
 # ------------------------------------------
