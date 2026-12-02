@@ -15,7 +15,7 @@ from machine import Pin, ADC, UART, Timer
 import neopixel, time
 
 BATT_PIN = 4
-BATT_RATIO = 2.060
+BATT_RATIO = 2.016
 WATER_SIG_PIN = 5
 WATER_PWR_PIN = 7
 WATER_ALARM_V = 0.10

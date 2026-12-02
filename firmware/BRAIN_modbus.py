@@ -62,7 +62,8 @@ LED_STROBE_PAUSE_MS = 1000
 
 # Battery: 1S LiPo pack through a 100k/100k divider into GPIO4
 BATT_PIN = 4                  # None = no battery measurement
-BATT_RATIO = 2.060            # battery volts / GPIO4 volts. Calibrate: multimeter battery V / GPIO4 V
+BATT_RATIO = 2.016            # battery volts / GPIO4 volts as the ADC reads them (the ADC reads ~5% high, so not 2.0).
+                              # Calibrate: multimeter battery V / ADC GPIO4 V. 2026-12-02: 4.08 V / 2.024 V
 BATT_LOW_V = 3.50
 BATT_CRITICAL_V = 3.30        # 3 cycles in a row below this: hubs, GPS, LEDs, Wi-Fi off, Brain in deep sleep
 BATT_RESUME_V = 3.60          # after a low-battery sleep, work again only from this voltage
@@ -1239,15 +1240,31 @@ def run_cycle():
 
 
 # ---------------- main ----------------
+CRASH_FILE = "crash.txt"      # traceback of the last crash (read it with WebREPL: open('crash.txt').read())
+CRASH_RESTART_S = 10          # after a crash the Brain restarts by itself after this many seconds
+
+
+def record_crash(e):
+    """Saves the traceback so the cause can be found later, then logs it for the phone page."""
+    import io, sys
+    buf = io.StringIO()
+    sys.print_exception(e, buf)
+    text = buf.getvalue()
+    print(text)
+    try:
+        with open(CRASH_FILE, "w") as f:
+            f.write("%s\n%s" % (utc_stamp() or "unknown time", text))
+    except Exception:
+        pass
+    try:
+        log_error("CRASH: %s - restarting" % e)
+        save_stats()
+    except Exception:
+        pass
+
+
 led = StatusLed()   # strip dark right away
-wake_check()        # after a low-battery sleep: maybe straight back to sleep
-wifi_connect()      # boot.py normally did this already (and started WebREPL)
-_mkdir(BACKLOG_DIR)
-web_start()
-print("Backlog on flash: %d readings, %d kB flash free" % (backlog_count(), flash_free() // 1024))
-print("Status:", deploy_status(), state)
-log_error("Brain started (%s)" % BOOT_REASON)
-led.start()
+
 
 def keep_wifi():
     """Reconnects Wi-Fi if it dropped (hotspot off or out of range), so WebREPL and the phone page
@@ -1261,12 +1278,31 @@ def keep_wifi():
 
 
 try:
+    wake_check()        # after a low-battery sleep: maybe straight back to sleep
+    wifi_connect()      # boot.py normally did this already (and started WebREPL)
+    _mkdir(BACKLOG_DIR)
+    web_start()
+    print("Backlog on flash: %d readings, %d kB flash free" % (backlog_count(), flash_free() // 1024))
+    print("Status:", deploy_status(), state)
+    log_error("Brain started (%s)" % BOOT_REASON)
+    led.start()
     while True:
         keep_wifi()
         try:
             run_cycle()
         except Exception as e:
             log_error("cycle error: %s" % e)   # one bad cycle must never stop the logger
-        wait(POLL_INTERVAL_S * 1000)
+        try:
+            wait(POLL_INTERVAL_S * 1000)
+        except Exception as e:
+            log_error("wait error: %s" % e)    # phone page / water check: must not stop the logger either
+            time.sleep(1)
+except KeyboardInterrupt:
+    print("main.py stopped (Ctrl-C / WebREPL)")   # maintenance: stay at the prompt, no restart
+except Exception as e:
+    record_crash(e)     # anything else: save the cause, then start again by itself
+    led.stop()
+    time.sleep(CRASH_RESTART_S)
+    machine.reset()
 finally:
     led.stop()   # program stopped or crashed: the light must not keep saying "OK"
