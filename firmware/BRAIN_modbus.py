@@ -75,7 +75,7 @@ LOWBATT_FLAG = b"LOWBATT"     # kept in RTC memory during a low-battery sleep (b
 # Water sensor (ELEGOO water level sensor on the floor of the buoy)
 WATER_SIG_PIN = 5             # sensor S -> ADC
 WATER_PWR_PIN = 7             # sensor + : powered only while reading, so the traces don't corrode
-WATER_ALARM_V = 0.8           # reading at or above this = wet (hw_test.py shows the dry and wet values)
+WATER_ALARM_V = 0.10          # reading at or above this = wet. Measured 2026-12-02: dry 0.00 V, wet ~0.25 V
 WATER_CHECK_S = 10            # seconds between checks; 2 wet readings in a row = alarm
 
 # ------------------------------------------
