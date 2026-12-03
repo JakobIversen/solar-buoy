@@ -690,6 +690,19 @@ def check_water():
         led.kick()   # start the strobe now, not at the next blink
 
 
+def reset_errors():
+    """Button on the phone page: clears the error list and the error counters (hub errors, sensor
+    failures, GPS bad cycles). Cycles, saved readings and the lowest battery are kept. The status
+    light is not affected: it shows what is wrong right now, so a problem that is still there
+    comes back in the list at the next cycle."""
+    stats["hub_err"] = {}
+    stats["sensor_fail"] = {}
+    stats["gps_bad"] = 0
+    stats["errors"] = []
+    save_stats()
+    print("Errors reset on the phone page")
+
+
 def reset_alarm():
     global water_streak
     if state["water_alarm"]:
@@ -1078,7 +1091,7 @@ def page():
         ".s b,.a b{font-size:1.8em;display:block}",
         ".a{padding:14px;border-radius:10px;color:#fff;background:#c62828;margin-bottom:14px}",
         "button{width:100%;font-size:1.4em;padding:20px;margin:14px 0;border:0;border-radius:10px;color:#fff}",
-        ".w{background:#0a6ebd}.l{background:#7a5a12}.r{background:#fff;color:#c62828}",
+        ".w{background:#0a6ebd}.l{background:#7a5a12}.r{background:#fff;color:#c62828}.e{background:#5b6770}",
         "table,ul{border-collapse:collapse;width:100%;background:#fff;border-radius:8px}",
         "td{padding:8px;border-bottom:1px solid #e3e6ea;vertical-align:top}small{color:#555}",
         "h3{margin:20px 0 6px}ul{box-sizing:border-box;padding:8px 8px 8px 28px;margin:0}li{margin:4px 0}",
@@ -1092,6 +1105,8 @@ def page():
             stored // 1024, flash_free() // 1048576),
         "</table><h3>Health</h3><table>", health,
         "</table><h3>Recent errors &amp; events</h3><ul>", errs, "</ul>",
+        "<form method=post action=/errors_reset onsubmit=\"return confirm('Clear the error list and error counters?')\">",
+        "<button class=e>Reset errors</button></form>",
         "<p><small>Page refreshes every 30 s.</small></p>",
         "<script>document.querySelectorAll('.t').forEach(function(e){",
         "var d=new Date(e.dataset.utc);if(!isNaN(d))e.textContent=d.toLocaleString();});</script>",
@@ -1123,9 +1138,11 @@ def web_serve(listener):
         first = req.split(b"\r\n", 1)[0].split()
         method, path = (first[0], first[1]) if len(first) >= 2 else (b"GET", b"/")
         print("phone page:", addr[0], method.decode(), path.decode())
-        if method == b"POST" and path in (b"/in", b"/out", b"/alarm_reset"):
+        if method == b"POST" and path in (b"/in", b"/out", b"/alarm_reset", b"/errors_reset"):
             if path == b"/alarm_reset":
                 reset_alarm()
+            elif path == b"/errors_reset":
+                reset_errors()
             else:
                 set_in_water(path == b"/in")
             _send_to(conn, b"HTTP/1.0 303 See Other\r\nLocation: /\r\nContent-Length: 0\r\n\r\n")
