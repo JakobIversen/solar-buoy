@@ -62,8 +62,9 @@ LED_STROBE_PAUSE_MS = 1000
 
 # Battery: 1S LiPo pack through a 100k/100k divider into GPIO4
 BATT_PIN = 4                  # None = no battery measurement
-BATT_RATIO = 2.016            # battery volts / GPIO4 volts as the ADC reads them (the ADC reads ~5% high, so not 2.0).
-                              # Calibrate: multimeter battery V / ADC GPIO4 V. 2026-12-02: 4.08 V / 2.024 V
+BATT_RATIO = 2.059            # battery volts / GPIO4 volts as the ADC reads them (the ADC reads ~2-5% high, so not 2.0).
+                              # Calibrate: multimeter battery V / ADC GPIO4 V (the ADC value, not the multimeter's pin value).
+                              # 2026-12-04: multimeter 4.065 V, pin 1.93 V (multimeter), page showed 3.98 V = ADC 1.974 V -> 4.065 / 1.974
 BATT_LOW_V = 3.50
 BATT_CRITICAL_V = 3.30        # 3 cycles in a row below this: hubs, GPS, LEDs, Wi-Fi off, Brain in deep sleep
 BATT_RESUME_V = 3.60          # after a low-battery sleep, work again only from this voltage
