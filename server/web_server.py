@@ -8,7 +8,7 @@ app = Flask(__name__)
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent        # carpeta server/
-DATA_FILE = BASE_DIR.parent / "data" / "nemo_data.csv"   # water readings written by laptop_server.py
+DATA_FILE = BASE_DIR.parent / "data" / "nemo_fake_data.csv"   # water readings written by laptop_server.py
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
