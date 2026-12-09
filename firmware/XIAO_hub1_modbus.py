@@ -1,4 +1,4 @@
-from machine import Pin, I2C, UART, ADC
+from machine import Pin, I2C, UART, ADC, deepsleep
 from binascii import hexlify
 import onewire, ds18x20, struct, time
 
@@ -12,6 +12,12 @@ HUB_ADDR = 1
 #   4: turbidity in 0.1 NTU, unsigned 16-bit
 NUM_REGS = 5
 
+# Holding register (function 0x06): the Brain's low-battery command.
+#   SLEEP_REG = N (1..SLEEP_MAX_MIN) -> the hub answers (copy of the request) and deep-sleeps N minutes,
+#   then wakes up by itself and runs normally again.
+SLEEP_REG = 100
+SLEEP_MAX_MIN = 120
+
 # DFRobot SEN0189 turbidity sensor (analog, 0-4.5 V at 5 V supply).
 # Its output is above 3.3 V, so it must go through a voltage divider into the ADC pin.
 TURB_CONNECTED = True    # set True once the sensor is wired, until then turbidity is reported invalid
@@ -19,17 +25,55 @@ TURB_PIN = 2             # A1 / D1 on the XIAO ESP32-S3 (GPIO2)
 TURB_DIVIDER = 1.5       # sensor volts / ADC-pin volts: 10k top / 20k bottom divider = 30/20
 
 uart = UART(1, baudrate=9600, tx=43, rx=44, timeout=20)
-i2c = I2C(0, sda=Pin(5), scl=Pin(6), freq=100000)
 ds = ds18x20.DS18X20(onewire.OneWire(Pin(4)))
 roms = ds.scan()
 turb_adc = ADC(Pin(TURB_PIN), atten=ADC.ATTN_11DB)  # 11 dB = about 0-3.1 V range
 
-# VEML7700: gain x1, 100 ms integration, powered on
-try:
-    i2c.writeto_mem(0x10, 0x00, b'\x00\x00')
-    time.sleep_ms(200)
-except OSError:
-    print("VEML7700 not found, lux will be reported invalid")
+# VEML7700 light sensor on I2C (SDA = GPIO5 / D4, SCL = GPIO6 / D5)
+SDA_PIN = 5
+SCL_PIN = 6
+VEML_ADDR = 0x10
+VEML_RETRY_MS = 5000   # after a failed read, try to bring the sensor back at most this often
+i2c = None
+veml_ok = False        # False -> set the sensor up again before the next read
+veml_last_try = None
+
+
+def i2c_bus_recover():
+    """A power dip in the middle of a read can leave the sensor holding SDA low, and then every
+    read fails until the power is cut. Clocking SCL 9 times lets it finish its byte, then a STOP
+    frees the bus."""
+    sda = Pin(SDA_PIN, Pin.OPEN_DRAIN, value=1)
+    scl = Pin(SCL_PIN, Pin.OPEN_DRAIN, value=1)
+    for _ in range(9):
+        scl.value(0)
+        time.sleep_us(10)
+        scl.value(1)
+        time.sleep_us(10)
+    sda.value(0)          # STOP: SDA low -> high while SCL is high
+    time.sleep_us(10)
+    sda.value(1)
+    time.sleep_us(10)
+
+
+def veml_setup():
+    """Frees the bus and sets the VEML7700 up: gain x1, 100 ms integration, powered on.
+    The first value is ready 100 ms later; the next sensor round (about 1.8 s) reads it."""
+    global i2c, veml_ok, veml_last_try
+    veml_last_try = time.ticks_ms()
+    i2c_bus_recover()
+    i2c = I2C(0, sda=Pin(SDA_PIN), scl=Pin(SCL_PIN), freq=100000)
+    try:
+        i2c.writeto_mem(VEML_ADDR, 0x00, b'\x00\x00')
+        veml_ok = True
+        print("VEML7700 ready")
+    except OSError:
+        veml_ok = False
+        print("VEML7700 not answering, retrying every", VEML_RETRY_MS // 1000, "s")
+
+
+veml_setup()
+time.sleep_ms(200)
 
 FRAME_GAP_MS = 5  # > 3.5 character times at 9600 baud (about 4 ms)
 
@@ -73,10 +117,25 @@ def update_regs(temp_c100, lux_c100, turb_c10):
 
 
 def read_lux():
+    """Lux x100, or None. A sensor that stopped answering, or was reset by a power dip (it then
+    starts up switched off and would read 0), is set up again - at most every VEML_RETRY_MS."""
+    global veml_ok
+    if not veml_ok:
+        if time.ticks_diff(time.ticks_ms(), veml_last_try) >= VEML_RETRY_MS:
+            veml_setup()
+        return None
     try:
-        raw = int.from_bytes(i2c.readfrom_mem(0x10, 0x04, 2), 'little')
+        conf = int.from_bytes(i2c.readfrom_mem(VEML_ADDR, 0x00, 2), 'little')
+        if conf & 1:                  # ALS_SD bit: sensor is switched off -> it was reset
+            print("VEML7700 was reset, setting it up again")
+            veml_ok = False
+            veml_setup()
+            return None
+        raw = int.from_bytes(i2c.readfrom_mem(VEML_ADDR, 0x04, 2), 'little')
         return int(raw * 5.76)  # raw * 0.0576 lux/count * 100
     except Exception:
+        print("VEML7700 read failed")
+        veml_ok = False
         return None
 
 
@@ -103,6 +162,24 @@ def reply_exception(func, code):
     uart.write(with_crc(bytes([HUB_ADDR, func | 0x80, code])))
 
 
+def handle_sleep(buf):
+    """Function 0x06 on SLEEP_REG: battery critical, the Brain asks this hub to sleep."""
+    if len(buf) != 8:
+        return
+    reg = (buf[2] << 8) | buf[3]
+    minutes = (buf[4] << 8) | buf[5]
+    if reg != SLEEP_REG:
+        reply_exception(0x06, 0x02)  # illegal data address
+        return
+    if not 1 <= minutes <= SLEEP_MAX_MIN:
+        reply_exception(0x06, 0x03)  # illegal data value
+        return
+    uart.write(buf)        # Modbus reply to 0x06 = copy of the request
+    time.sleep_ms(30)      # let the reply leave the UART before sleeping
+    print("Low battery: deep sleep for", minutes, "min")
+    deepsleep(minutes * 60000)
+
+
 def handle_frame(buf):
     if len(buf) < 4:
         return
@@ -111,6 +188,9 @@ def handle_frame(buf):
     if buf[0] != HUB_ADDR:
         return  # meant for another slave
     func = buf[1]
+    if func == 0x06:
+        handle_sleep(buf)
+        return
     if func != 0x04:
         reply_exception(func, 0x01)  # illegal function
         return

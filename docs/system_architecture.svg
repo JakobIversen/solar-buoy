@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><defs><marker id="a4A5568" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4A5568"/></marker><marker id="s4A5568" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#4A5568"/></marker><marker id="aD99A00" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D99A00"/></marker><marker id="sD99A00" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D99A00"/></marker><marker id="a2F6FDB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2F6FDB"/></marker><marker id="s2F6FDB" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#2F6FDB"/></marker><marker id="a1F9C83" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1F9C83"/></marker><marker id="s1F9C83" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#1F9C83"/></marker><marker id="a7E4FD6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7E4FD6"/></marker><marker id="s7E4FD6" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#7E4FD6"/></marker><marker id="a3E9B3A" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3E9B3A"/></marker><marker id="s3E9B3A" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#3E9B3A"/></marker></defs><rect width="1600" height="900" fill="#FFFFFF"/>
+<text x="24" y="44" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="26" font-weight="bold" fill="#1E2633" text-anchor="start">NEMO solar buoy — system architecture</text>
+<text x="1576" y="44" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#566173" text-anchor="end">solar-buoy repository · firmware/ · server/ · tools/</text>
+<rect x="20" y="70" width="800" height="650" rx="14" fill="#FAFCFF" stroke="#2F6FDB" stroke-width="1.4"/>
+<text x="36" y="96" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#2F6FDB" text-anchor="start">BUOY</text>
+<text x="804" y="96" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="end" font-style="italic">firmware/ (MicroPython)</text>
+<rect x="836" y="70" width="168" height="650" rx="14" fill="#F7F2FF" stroke="#7E4FD6" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="920" y="96" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#7E4FD6" text-anchor="middle">Wi-Fi</text>
+<text x="920" y="114" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle" font-style="italic">phone hotspot</text>
+<rect x="1020" y="70" width="560" height="650" rx="14" fill="#FAFDF8" stroke="#3E9B3A" stroke-width="1.4"/>
+<text x="1036" y="96" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#3E9B3A" text-anchor="start">LAPTOP (shore)</text>
+<text x="1564" y="96" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="end" font-style="italic">server/ · tools/ · data/</text>
+<rect x="40" y="116" width="150" height="88" rx="8" fill="#FFF4DB" stroke="#D99A00" stroke-width="1.6"/>
+<text x="115.0" y="156.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#7A5200" text-anchor="middle">Solar panel</text>
+<text x="115.0" y="176.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">charges battery</text>
+<rect x="232" y="116" width="168" height="88" rx="8" fill="#FFF4DB" stroke="#D99A00" stroke-width="1.6"/>
+<text x="316.0" y="148.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#7A5200" text-anchor="middle">DFR0535</text>
+<text x="316.0" y="168.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">solar power manager</text>
+<text x="316.0" y="184.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">5 V / 3.3 V out</text>
+<rect x="442" y="116" width="128" height="88" rx="8" fill="#FFF4DB" stroke="#D99A00" stroke-width="1.6"/>
+<text x="506.0" y="156.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#7A5200" text-anchor="middle">1S LiPo</text>
+<text x="506.0" y="176.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">3.3 – 4.2 V</text>
+<path d="M190,160 L230,160" fill="none" stroke="#D99A00" stroke-width="1.8" marker-end="url(#aD99A00)"/>
+<path d="M400,160 L440,160" fill="none" stroke="#D99A00" stroke-width="1.8" marker-end="url(#aD99A00)" marker-start="url(#sD99A00)"/>
+<path d="M316,204 L316,268" fill="none" stroke="#D99A00" stroke-width="1.8" marker-end="url(#aD99A00)"/>
+<text x="322" y="240" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="start">5 V</text>
+<text x="322" y="240" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#B07C00" text-anchor="start">5 V</text>
+<path d="M260,204 L260,236 L30,236 L30,458 L38,458" fill="none" stroke="#D99A00" stroke-width="1.8" marker-end="url(#aD99A00)"/>
+<path d="M506,204 L506,268" fill="none" stroke="#D99A00" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#aD99A00)"/>
+<text x="514" y="232" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="start">V sense</text>
+<text x="514" y="232" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#B07C00" text-anchor="start">V sense</text>
+<text x="514" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="start">GPIO4 (÷2)</text>
+<text x="514" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#B07C00" text-anchor="start">GPIO4 (÷2)</text>
+<rect x="40" y="270" width="150" height="64" rx="8" fill="#F3F6FA" stroke="#7D8CA3" stroke-width="1.6"/>
+<text x="115.0" y="297.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#2B3A52" text-anchor="middle">GPS NEO-7M</text>
+<text x="115.0" y="316.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">position + UTC time</text>
+<rect x="40" y="348" width="150" height="64" rx="8" fill="#F3F6FA" stroke="#7D8CA3" stroke-width="1.6"/>
+<text x="115.0" y="375.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#2B3A52" text-anchor="middle">Water sensor</text>
+<text x="115.0" y="394.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">leak inside the hull</text>
+<rect x="40" y="426" width="150" height="64" rx="8" fill="#F3F6FA" stroke="#7D8CA3" stroke-width="1.6"/>
+<text x="115.0" y="453.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#2B3A52" text-anchor="middle">Status LED strip</text>
+<text x="115.0" y="472.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">37× WS2812</text>
+<path d="M190,302 L298,302" fill="none" stroke="#2F6FDB" stroke-width="1.8" marker-end="url(#a2F6FDB)" marker-start="url(#s2F6FDB)"/>
+<text x="244" y="296" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">UART2</text>
+<text x="244" y="296" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#2F6FDB" text-anchor="middle">UART2</text>
+<path d="M190,380 L298,380" fill="none" stroke="#2F6FDB" stroke-width="1.8" marker-end="url(#a2F6FDB)"/>
+<text x="244" y="374" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">ADC GPIO5</text>
+<text x="244" y="374" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#2F6FDB" text-anchor="middle">ADC GPIO5</text>
+<path d="M298,458 L192,458" fill="none" stroke="#2F6FDB" stroke-width="1.8" marker-end="url(#a2F6FDB)"/>
+<text x="244" y="452" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">GPIO9 · FET GPIO6</text>
+<text x="244" y="452" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#2F6FDB" text-anchor="middle">GPIO9 · FET GPIO6</text>
+<rect x="300" y="270" width="300" height="220" rx="8" fill="#E3EEFF" stroke="#2F6FDB" stroke-width="1.6"/>
+<text x="450.0" y="319.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#123E8C" text-anchor="middle">Brain — ESP32-S3</text>
+<text x="450.0" y="342.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">BRAIN_modbus.py  ·  boot.py</text>
+<text x="450.0" y="359.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle"></text>
+<text x="450.0" y="375.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">Modbus master: polls both hubs</text>
+<text x="450.0" y="392.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">60 s measurement cycle</text>
+<text x="450.0" y="408.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">Flash backlog for unsent readings</text>
+<text x="450.0" y="425.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">Phone page on port 80</text>
+<text x="450.0" y="441.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">Water alarm + status light codes</text>
+<text x="450.0" y="458.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#566173" text-anchor="middle">Low-battery deep sleep (30 min)</text>
+<path d="M450,490 L450,540" fill="none" stroke="#1F9C83" stroke-width="2.4" marker-end="url(#a1F9C83)"/>
+<line x1="130" y1="546" x2="710" y2="546" stroke="#1F9C83" stroke-width="5" stroke-linecap="round"/>
+<text x="285" y="534" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">Modbus RTU · UART1 · 9600 baud</text>
+<text x="285" y="534" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">Modbus RTU · UART1 · 9600 baud</text>
+<text x="590" y="534" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">read regs 0–4 · write reg 100 = sleep</text>
+<text x="590" y="534" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">read regs 0–4 · write reg 100 = sleep</text>
+<path d="M225,546 L225,586" fill="none" stroke="#1F9C83" stroke-width="2.2" marker-end="url(#a1F9C83)"/>
+<path d="M615,546 L615,586" fill="none" stroke="#1F9C83" stroke-width="2.2" marker-end="url(#a1F9C83)"/>
+<rect x="40" y="588" width="370" height="118" rx="10" fill="#E0F5F1" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="225" y="610" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#0D5C4C" text-anchor="middle">Hub 1 — XIAO ESP32-S3 · addr 1 · 2 m depth</text>
+<text x="225" y="627" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">XIAO_hub1_modbus.py</text>
+<rect x="52" y="638" width="110" height="58" rx="6" fill="#FFFFFF" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="107.0" y="655.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">DS18B20</text>
+<text x="107.0" y="673.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">temperature</text>
+<text x="107.0" y="688.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">1-Wire</text>
+<rect x="170" y="638" width="110" height="58" rx="6" fill="#FFFFFF" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="225.0" y="655.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">VEML7700</text>
+<text x="225.0" y="673.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">light (lux)</text>
+<text x="225.0" y="688.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">I²C</text>
+<rect x="288" y="638" width="110" height="58" rx="6" fill="#FFFFFF" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="343.0" y="655.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">SEN0189</text>
+<text x="343.0" y="673.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">turbidity (NTU)</text>
+<text x="343.0" y="688.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">ADC</text>
+<rect x="430" y="588" width="370" height="118" rx="10" fill="#E0F5F1" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="615" y="610" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#0D5C4C" text-anchor="middle">Hub 2 — XIAO ESP32-S3 · addr 2 · 4 m depth</text>
+<text x="615" y="627" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">XIAO_hub2_modbus.py</text>
+<rect x="442" y="638" width="110" height="58" rx="6" fill="#FFFFFF" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="497.0" y="655.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">DS18B20</text>
+<text x="497.0" y="673.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">temperature</text>
+<text x="497.0" y="688.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">1-Wire</text>
+<rect x="560" y="638" width="110" height="58" rx="6" fill="#FFFFFF" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="615.0" y="655.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">VEML7700</text>
+<text x="615.0" y="673.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">light (lux)</text>
+<text x="615.0" y="688.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">I²C</text>
+<rect x="678" y="638" width="110" height="58" rx="6" fill="#FFFFFF" stroke="#1F9C83" stroke-width="1.6"/>
+<text x="733.0" y="655.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D5C4C" text-anchor="middle">SEN0189</text>
+<text x="733.0" y="673.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">turbidity (NTU)</text>
+<text x="733.0" y="688.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">ADC</text>
+<rect x="1300" y="112" width="260" height="74" rx="8" fill="#FFFFFF" stroke="#7D8CA3" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="1430.0" y="144.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#2B3A52" text-anchor="middle">start_nemo.bat</text>
+<text x="1430.0" y="163.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">desktop button: starts the logger</text>
+<path d="M1300,149 L1180,149 L1180,268" fill="none" stroke="#3E9B3A" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#a3E9B3A)"/>
+<rect x="1040" y="270" width="250" height="116" rx="8" fill="#EAF6E6" stroke="#3E9B3A" stroke-width="1.6"/>
+<text x="1165.0" y="301.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#215B1E" text-anchor="middle">laptop_server.py</text>
+<text x="1165.0" y="322.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">listens TCP + UDP on port 5005</text>
+<text x="1165.0" y="338.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">answers discovery (+ UTC time)</text>
+<text x="1165.0" y="353.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">appends rows, skips duplicates</text>
+<text x="1165.0" y="369.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">flushes to disk, then sends ACK</text>
+<path d="M1040,438 L1040,488 A125.0,10 0 0 0 1290,488 L1290,438" fill="#FFFFFF" stroke="#3E9B3A" stroke-width="1.6"/>
+<ellipse cx="1165.0" cy="438" rx="125.0" ry="10" fill="#EAF6E6" stroke="#3E9B3A" stroke-width="1.6"/>
+<text x="1165.0" y="468" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#215B1E" text-anchor="middle">data/nemo_data.csv</text>
+<text x="1165.0" y="485" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="normal" fill="#566173" text-anchor="middle">date, time, hub, temp, lux, NTU, lat, lon</text>
+<path d="M1165,386 L1165,416" fill="none" stroke="#3E9B3A" stroke-width="1.8" marker-end="url(#a3E9B3A)"/>
+<text x="1172" y="405" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="start">write</text>
+<text x="1172" y="405" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#3E9B3A" text-anchor="start">write</text>
+<rect x="1040" y="556" width="250" height="122" rx="8" fill="#EAF6E6" stroke="#3E9B3A" stroke-width="1.6"/>
+<text x="1165.0" y="590.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#215B1E" text-anchor="middle">web_server.py (Flask)</text>
+<text x="1165.0" y="611.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">reads the CSV</text>
+<text x="1165.0" y="627.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">2 m / 4 m tables, change in 20 min</text>
+<text x="1165.0" y="642.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">graphs (matplotlib)</text>
+<text x="1165.0" y="658.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">last GPS position for the map</text>
+<path d="M1165,500 L1165,554" fill="none" stroke="#3E9B3A" stroke-width="1.8" marker-end="url(#a3E9B3A)"/>
+<text x="1172" y="532" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="start">read</text>
+<text x="1172" y="532" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#3E9B3A" text-anchor="start">read</text>
+<rect x="1320" y="404" width="240" height="76" rx="8" fill="#EAF6E6" stroke="#3E9B3A" stroke-width="1.6"/>
+<text x="1440.0" y="430.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#215B1E" text-anchor="middle">prediction.py</text>
+<text x="1440.0" y="450.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">linear regression on last 20 min</text>
+<text x="1440.0" y="466.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">→ forecast 10 min ahead</text>
+<rect x="1320" y="520" width="240" height="64" rx="8" fill="#EAF6E6" stroke="#3E9B3A" stroke-width="1.6"/>
+<text x="1440.0" y="548.25" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#215B1E" text-anchor="middle">ai_bridge.py</text>
+<text x="1440.0" y="568.25" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">readings → forecast + summary</text>
+<path d="M1290,560 L1318,560" fill="none" stroke="#3E9B3A" stroke-width="1.8" marker-end="url(#a3E9B3A)" marker-start="url(#s3E9B3A)"/>
+<path d="M1440,520 L1440,482" fill="none" stroke="#3E9B3A" stroke-width="1.8" marker-end="url(#a3E9B3A)" marker-start="url(#s3E9B3A)"/>
+<rect x="1320" y="620" width="240" height="74" rx="8" fill="#FFFFFF" stroke="#7D8CA3" stroke-width="1.6"/>
+<text x="1440.0" y="645.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#2B3A52" text-anchor="middle">Dashboard (browser)</text>
+<text x="1440.0" y="665.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">templates/index.html</text>
+<text x="1440.0" y="681.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">tables · graphs · map · forecast</text>
+<path d="M1290,660 L1318,660" fill="none" stroke="#3E9B3A" stroke-width="1.8" marker-end="url(#a3E9B3A)"/>
+<rect x="1320" y="226" width="240" height="84" rx="8" fill="#FFFFFF" stroke="#7D8CA3" stroke-width="1.6"/>
+<text x="1440.0" y="256.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#2B3A52" text-anchor="middle">tools/brain_webrepl.py</text>
+<text x="1440.0" y="275.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">maintenance over Wi-Fi (WebREPL)</text>
+<text x="1440.0" y="290.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">put · exec · reset · monitor</text>
+<path d="M602,292 L1038,292" fill="none" stroke="#7E4FD6" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#a7E4FD6)" marker-start="url(#s7E4FD6)"/>
+<text x="820" y="286" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">UDP :5005  NEMO_DISCOVER  ⇄  NEMO_LAPTOP + UTC time</text>
+<text x="820" y="286" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#7E4FD6" text-anchor="middle">UDP :5005  NEMO_DISCOVER  ⇄  NEMO_LAPTOP + UTC time</text>
+<path d="M602,330 L1038,330" fill="none" stroke="#7E4FD6" stroke-width="2.4" marker-end="url(#a7E4FD6)"/>
+<text x="820" y="324" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">TCP :5005  readings as JSON lines</text>
+<text x="820" y="324" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#7E4FD6" text-anchor="middle">TCP :5005  readings as JSON lines</text>
+<path d="M1038,360 L602,360" fill="none" stroke="#7E4FD6" stroke-width="1.8" marker-end="url(#a7E4FD6)"/>
+<text x="820" y="354" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">ACK n  →  Brain deletes its backlog copy</text>
+<text x="820" y="354" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#7E4FD6" text-anchor="middle">ACK n  →  Brain deletes its backlog copy</text>
+<path d="M1320,268 L1300,268 L1300,252 L620,252 L620,276 L602,276" fill="none" stroke="#7E4FD6" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#a7E4FD6)" marker-start="url(#s7E4FD6)"/>
+<text x="820" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">WebREPL via nemo.local (upload code, reset, monitor)</text>
+<text x="820" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#7E4FD6" text-anchor="middle">WebREPL via nemo.local (upload code, reset, monitor)</text>
+<rect x="850" y="410" width="140" height="100" rx="8" fill="#F1E9FF" stroke="#7E4FD6" stroke-width="1.6"/>
+<text x="920.0" y="440.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#4B2490" text-anchor="middle">Phone</text>
+<text x="920.0" y="460.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">browser</text>
+<text x="920.0" y="476.25" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">IN WATER /</text>
+<text x="920.0" y="491.75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="middle">OUT OF WATER</text>
+<path d="M848,460 L602,460" fill="none" stroke="#7E4FD6" stroke-width="1.8" marker-end="url(#a7E4FD6)" marker-start="url(#s7E4FD6)"/>
+<text x="725" y="452" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">HTTP :80 phone page</text>
+<text x="725" y="452" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#7E4FD6" text-anchor="middle">HTTP :80 phone page</text>
+<text x="725" y="478" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">health, counters, buttons</text>
+<text x="725" y="478" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#7E4FD6" text-anchor="middle">health, counters, buttons</text>
+<text x="24" y="752" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#1E2633" text-anchor="start">Measurement cycle on the Brain — every 60 s  (run_cycle in BRAIN_modbus.py)</text>
+<polygon points="24,770 252,770 268,820 252,870 24,870" fill="#E3EEFF" stroke="#2F6FDB" stroke-width="1.5"/>
+<text x="142.0" y="804" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#123E8C" text-anchor="middle">1  Battery</text>
+<text x="142.0" y="826" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">read voltage</text>
+<text x="142.0" y="843" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">3 cycles &lt; 3.30 V → all sleep</text>
+<polygon points="283,770 511,770 527,820 511,870 283,870 299,820" fill="#E3EEFF" stroke="#2F6FDB" stroke-width="1.5"/>
+<text x="409.0" y="804" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#123E8C" text-anchor="middle">2  GPS</text>
+<text x="409.0" y="826" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">position + set clock</text>
+<text x="409.0" y="843" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">no fix → time from laptop</text>
+<polygon points="542,770 770,770 786,820 770,870 542,870 558,820" fill="#E3EEFF" stroke="#2F6FDB" stroke-width="1.5"/>
+<text x="668.0" y="804" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#123E8C" text-anchor="middle">3  Poll hubs</text>
+<text x="668.0" y="826" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">temp · lux · turbidity</text>
+<text x="668.0" y="843" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">per hub, 3 tries</text>
+<polygon points="801,770 1029,770 1045,820 1029,870 801,870 817,820" fill="#F1E9FF" stroke="#7E4FD6" stroke-width="1.5"/>
+<text x="927.0" y="804" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#4B2490" text-anchor="middle">4  Tag status</text>
+<text x="927.0" y="826" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">water / settling / land</text>
+<text x="927.0" y="843" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">only settled water is saved</text>
+<polygon points="1060,770 1288,770 1304,820 1288,870 1060,870 1076,820" fill="#E3EEFF" stroke="#2F6FDB" stroke-width="1.5"/>
+<text x="1186.0" y="804" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#123E8C" text-anchor="middle">5  Send</text>
+<text x="1186.0" y="826" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">TCP to laptop, wait for ACK</text>
+<text x="1186.0" y="843" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">else keep in flash backlog</text>
+<polygon points="1319,770 1547,770 1563,820 1547,870 1319,870 1335,820" fill="#E3EEFF" stroke="#2F6FDB" stroke-width="1.5"/>
+<text x="1445.0" y="804" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#123E8C" text-anchor="middle">6  Wait</text>
+<text x="1445.0" y="826" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">water check + LED every 10 s</text>
+<text x="1445.0" y="843" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#566173" text-anchor="middle">serve phone page</text>
+<line x1="1110" y1="886" x2="1132" y2="886" stroke="#D99A00" stroke-width="3"/>
+<text x="1138" y="890" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="start">power</text>
+<line x1="1206" y1="886" x2="1228" y2="886" stroke="#2F6FDB" stroke-width="3"/>
+<text x="1234" y="890" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="start">Brain I/O</text>
+<line x1="1302" y1="886" x2="1324" y2="886" stroke="#1F9C83" stroke-width="3"/>
+<text x="1330" y="890" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="start">Modbus</text>
+<line x1="1398" y1="886" x2="1420" y2="886" stroke="#7E4FD6" stroke-width="3"/>
+<text x="1426" y="890" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="start">Wi-Fi</text>
+<line x1="1494" y1="886" x2="1516" y2="886" stroke="#3E9B3A" stroke-width="3"/>
+<text x="1522" y="890" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#566173" text-anchor="start">laptop data</text></svg>

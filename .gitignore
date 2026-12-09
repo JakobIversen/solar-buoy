@@ -226,3 +226,6 @@ __marimo__/
 # Project-specific
 data/test_data.csv
 server/static/*.png
+
+# Last IP the WebREPL tool reached the Brain on
+tools/.*_last_ip
