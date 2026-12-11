@@ -274,7 +274,7 @@
               {% endfor %}
             </table>
             {% set first = sensors.values() | first %}
-            <p class="pred-note">Data in this deployment: {{ first.history_text }}{% if not first.is_24h %} (24 h needed){% endif %}</p>
+            <p class="pred-note">Data in this deployment: {{ first.history_text }}{% if first.history_hours < 24 %} (24 h needed){% endif %}</p>
           </div>
         {% endfor %}
       </div>
