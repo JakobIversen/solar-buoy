@@ -1,27 +1,31 @@
 """
-predict.py
-Statistical prediction of temperature, light (lux) and turbidity, at each
-depth, 10 minutes ahead. One independent model per (sensor, depth) pair — 6 total.
+Code for prediction (temperature, light (lux) and turbidity, at each
+depth, 6 diferent predictions in total)
 
-Method: simple linear regression (least squares) fit through every raw
-sample logged in the last WINDOW_MINUTES of the current session,
-extrapolated forward to HORIZON_MINUTES. No training, no saved model —
-just a line fit fresh each time it runs.
+It doesn't save predictions, new one every refresh of webpage. 
 
-ADDED for longer deployments (several hours up to several days in the water):
-predict_all_adaptive() looks at ALL samples since the current deployment
-started and picks its method from how much data there is:
-  - less than ~1 day of data -> "trend": same straight-line idea as above,
-    but the window grows with the data and the horizon is capped.
-  - 1 day or more            -> "daily_pattern": value at the same time of day
-    one day before the target time, plus how much today is running above or
-    below yesterday. A straight line cannot know about day and night.
-predict_all() (the original 20-minute / 10-minute version) is unchanged.
+Short prediction (predict_all):
+    What values are gonna be in 10 minutes. 
+    Statistical prediction, simple linear regression (least squares) 
+    Fits a straight line through the raw data of last 20min, and extrapolates it to 10min ahead. 
+     
+
+Long prediction (predict_all_adaptive) 
+    What values are gonna be in 24h. 
+    Takes ALL samples in that session. (gap of more than 2 hours = out of water = new session)
+    Looks at how the values were at the same time of day, one day before
+    the time we predict, and checks if the last 3 hours are higher or lower
+    than the same 3 hours yesterday. Prediction = yesterday's value
+    + half of that difference.
+
+
+More than 24h of data --> short and long prediction
+Less than 24h of data --> only short prediction + message of not enough data for longer pred. 
 """
 
-
-import pandas as pd
-import numpy as np
+#libraries:
+import pandas as pd #reads csv file
+import numpy as np #does maths, in this case we use it to fit the line
 
 DATA_FILE = "nemo_data.csv"
 HUB_TO_DEPTH = {1: "2m", 2: "4m"}   
@@ -45,12 +49,6 @@ DEPLOYMENT_GAP_MINUTES = 120
 # not enough data to justify it (the real value used is reported in the result).
 LONG_HORIZON_MINUTES = 24 * 60
 
-# Method "trend" (less than a day of data)
-MIN_TREND_WINDOW_MINUTES = 20      # never fit on less than this
-TREND_WINDOW_FRACTION = 0.25       # window = this share of the history so far...
-MAX_TREND_WINDOW_MINUTES = 6 * 60  # ...but never more than this
-MAX_HORIZON_FRACTION = 0.5         # predict at most this fraction of the window ahead
-                                   # (window 20 min -> 10 min ahead, like predict_all)
 
 # Method "daily_pattern" (a day or more of data)
 DAILY_PATTERN_MIN_HOURS = 24       # history needed before this method is used
@@ -62,7 +60,7 @@ OFFSET_WEIGHT = 0.5                # how much of today-vs-yesterday difference c
                                    # (0 = ignore it, 1 = assume it fully persists)
 
 
-# JAKOB UPDATE
+
 
 def load_data(data_file=DATA_FILE):
     df = pd.read_csv(data_file, header=None,
@@ -112,16 +110,6 @@ def fit_and_predict(elapsed_minutes, values, horizon_minutes=HORIZON_MINUTES, lo
 
     return round(float(predicted_value), 2)
 
-"""
-def fit_and_predict(elapsed_minutes, values, horizon_minutes=HORIZON_MINUTES):
-    #Fit a straight line (least squares) through recent samples and extrapolate forward.
-    if len(elapsed_minutes) < 2:
-        return None  # not enough data yet to fit a line
-
-    slope, intercept = np.polyfit(elapsed_minutes, values, deg=1)
-    predicted_value = slope * horizon_minutes + intercept
-    return round(float(predicted_value), 2)
-"""
 
 def predict_all(df=None):
     """Run all 6 (sensor, depth) predictions independently."""
@@ -163,35 +151,6 @@ def get_depth_data(deployment_df, sensor, depth):
     depth_df = depth_df.dropna(subset=[sensor]).sort_values("timestamp")
     return depth_df[["timestamp", sensor]]
 
-
-def predict_trend(depth_df, sensor, history_minutes, horizon_minutes):
-    """
-    Method "trend": straight line through the recent window, extrapolated
-    forward. The window is a share of the history (grows with the data) and the
-    horizon is capped to a fraction of the window.
-    Returns (value, effective_horizon_minutes, n_samples) or None.
-    """
-    now = depth_df["timestamp"].max()
-
-    window = history_minutes * TREND_WINDOW_FRACTION
-    window = min(max(window, MIN_TREND_WINDOW_MINUTES), MAX_TREND_WINDOW_MINUTES)
-
-    cutoff = now - pd.Timedelta(minutes=window)
-    recent = depth_df[depth_df["timestamp"] >= cutoff]
-
-    elapsed = ((recent["timestamp"] - now).dt.total_seconds() / 60.0).to_numpy()
-    values = recent[sensor].to_numpy()
-
-    if len(elapsed) < 2 or np.ptp(elapsed) == 0:
-        return None  # not enough data to fit a line
-
-    # Never predict further ahead than a fraction of the data we fitted on
-    span_used = min(window, history_minutes)
-    effective_horizon = min(horizon_minutes, MAX_HORIZON_FRACTION * span_used)
-
-    slope, intercept = np.polyfit(elapsed, values, deg=1)
-    value = slope * effective_horizon + intercept
-    return float(value), float(effective_horizon), len(elapsed)
 
 
 def predict_daily_pattern(depth_df, sensor, horizon_minutes):
@@ -241,7 +200,8 @@ def predict_daily_pattern(depth_df, sensor, horizon_minutes):
 
 
 def predict_one(depth_df, sensor):
-    """Choose the method for this (sensor, depth) and return a result dict."""
+    """Daily-pattern prediction for one (sensor, depth). Called only when the
+    deployment has enough data (see predict_all_adaptive)."""
     empty = {"value": None, "method": None, "horizon_minutes": None,
              "history_hours": 0.0, "n_samples": len(depth_df)}
     if len(depth_df) < 2:
@@ -251,14 +211,8 @@ def predict_one(depth_df, sensor):
                        ).total_seconds() / 60.0
     history_hours = round(history_minutes / 60.0, 2)
 
-    result, method = None, None
-    if history_minutes >= DAILY_PATTERN_MIN_HOURS * 60:
-        result = predict_daily_pattern(depth_df, sensor, LONG_HORIZON_MINUTES)
-        method = "daily_pattern"
-    if result is None:  # short history, or not enough day-over-day overlap
-        result = predict_trend(depth_df, sensor, history_minutes, LONG_HORIZON_MINUTES)
-        method = "trend"
-    if result is None:
+    result = predict_daily_pattern(depth_df, sensor, LONG_HORIZON_MINUTES)
+    if result is None:  # not enough day-over-day overlap
         return {**empty, "history_hours": history_hours}
 
     value, horizon, n_samples = result
@@ -266,14 +220,16 @@ def predict_one(depth_df, sensor):
     if lower is not None:
         value = max(value, lower)
 
-    return {"value": round(value, 2), "method": method,
+    return {"value": round(value, 2), "method": "daily_pattern",
             "horizon_minutes": round(horizon), "history_hours": history_hours,
             "n_samples": n_samples}
 
 
 def predict_all_adaptive(df=None):
     """
-    Like predict_all, but for deployments of any length (1 hour to several days).
+    Long prediction (24 h ahead). First checks how much data the current
+    deployment has: with less than DAILY_PATTERN_MIN_HOURS it does not predict
+    (all values None); otherwise it runs the daily pattern for the 6 combinations.
     Returns {depth: {sensor: {"value", "method", "horizon_minutes",
                               "history_hours", "n_samples"}}}
     """
@@ -281,11 +237,21 @@ def predict_all_adaptive(df=None):
         df = load_data()
     deployment = current_deployment_only(df)
 
+    history_minutes = (deployment["timestamp"].max() - deployment["timestamp"].min()
+                       ).total_seconds() / 60.0
+    history_hours = round(history_minutes / 60.0, 2)
+    enough_data = history_minutes >= DAILY_PATTERN_MIN_HOURS * 60
+
     predictions = {depth: {} for depth in DEPTHS}
     for depth in DEPTHS:
         for sensor in SENSOR_COLUMNS:
             depth_df = get_depth_data(deployment, sensor, depth)
-            predictions[depth][sensor] = predict_one(depth_df, sensor)
+            if enough_data:
+                predictions[depth][sensor] = predict_one(depth_df, sensor)
+            else:
+                predictions[depth][sensor] = {"value": None, "method": None,
+                    "horizon_minutes": None, "history_hours": history_hours,
+                    "n_samples": len(depth_df)}
     return predictions
 
 
